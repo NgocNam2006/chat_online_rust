@@ -42,9 +42,12 @@ fn dynamic_config_js() -> String {
 #[derive(Deserialize)]
 struct OtpReq {
     email: String,
+    #[serde(alias = "otp")]
     code: String,
     #[serde(default)]
     purpose: String,
+    #[serde(rename = "recipientName", default)]
+    recipient_name: String,
 }
 
 #[derive(Deserialize)]
@@ -159,7 +162,7 @@ pub fn start_embedded_server() -> u16 {
                         let mut body = String::new();
                         let _ = req.as_reader().read_to_string(&mut body);
                         match serde_json::from_str::<OtpReq>(&body) {
-                            Ok(payload) => match smtp::send_otp_email(&payload.email, &payload.code, &payload.purpose) {
+                            Ok(payload) => match smtp::send_otp_email(&payload.email, &payload.code, &payload.purpose, &payload.recipient_name) {
                                 Ok(()) => respond_json(json!({"ok": true}), 200),
                                 Err(e) => respond_json(json!({"ok": false, "error": e}), 500),
                             },

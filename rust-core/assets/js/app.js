@@ -647,7 +647,7 @@ function renderAuthScreen() {
 
   $app().innerHTML = `
     <div class="auth-page"><div class="auth-card">
-      <div class="auth-brand"><h1>Chat Online</h1><p>hongocnam.id.vn • Đồng bộ Cloud với Android</p></div>
+      <div class="auth-brand"><h1>Chat Online Rust</h1><p>com.chatonline.io • v1.0-rust • Native Rust</p></div>
       <div class="auth-tabs">
         <button class="auth-tab ${isLogin ? "active" : ""}" id="tab-login">Đăng nhập</button>
         <button class="auth-tab ${!isLogin ? "active" : ""}" id="tab-register">Đăng ký</button>
