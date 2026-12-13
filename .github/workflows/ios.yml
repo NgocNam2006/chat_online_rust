@@ -28,18 +28,19 @@ jobs:
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
         run: |
           cargo build --release --target aarch64-apple-ios
+          rm -f target/aarch64-apple-ios/release/libchat_online_rust.dylib
           ls -lh target/aarch64-apple-ios/release/libchat_online_rust.a
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Inject Firebase API Key & Generate Xcode Project
+      - name: Generate Xcode Project & Inject Firebase API Key
         working-directory: ios
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
         run: |
-          /usr/libexec/PlistBuddy -c "Set :FIREBASE_API_KEY $FIREBASE_API_KEY" Info.plist
           xcodegen generate
+          /usr/libexec/PlistBuddy -c "Set :FIREBASE_API_KEY $FIREBASE_API_KEY" Info.plist
 
       - name: Build Unsigned iOS App & Package IPA
         working-directory: ios
@@ -55,6 +56,12 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CONFIGURATION_BUILD_DIR="$(pwd)/build/Release-iphoneos" \
             build
+          echo "=== Linked Libraries (must NOT contain libchat_online_rust.dylib) ==="
+          otool -L build/Release-iphoneos/ChatOnlineRust.app/ChatOnlineRust
+          if otool -L build/Release-iphoneos/ChatOnlineRust.app/ChatOnlineRust | grep -q "libchat_online_rust"; then
+            echo "ERROR: Dynamic link to libchat_online_rust detected!"
+            exit 1
+          fi
           mkdir -p build/Payload
           cp -R build/Release-iphoneos/ChatOnlineRust.app build/Payload/
           cd build && zip -r -y ../ChatOnlineRust.ipa Payload

@@ -2,40 +2,36 @@ name: ChatOnlineRust
 options:
   bundleIdPrefix: com.chatonline
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "15.0"
   xcodeVersion: "15.0"
 
 targets:
   ChatOnlineRust:
     type: application
     platform: iOS
-    deploymentTarget: "16.0"
+    deploymentTarget: "15.0"
     sources:
       - path: Sources
       - path: WebAssets
         type: folder
         buildPhase: resources
-    info:
-      path: Info.plist
     settings:
       base:
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.chatonline.io
         PRODUCT_NAME: ChatOnlineRust
-        MARKETING_VERSION: "3.2-rust"
+        MARKETING_VERSION: "3.2.0"
         CURRENT_PROJECT_VERSION: "5"
         SWIFT_VERSION: "5.9"
         SWIFT_OBJC_BRIDGING_HEADER: ChatOnlineRust-Bridging-Header.h
-        LIBRARY_SEARCH_PATHS:
-          - "$(inherited)"
-          - "$(PROJECT_DIR)/../rust-core/target/aarch64-apple-ios/release"
         OTHER_LDFLAGS:
           - "$(inherited)"
-          - "-lchat_online_rust"
+          - "$(PROJECT_DIR)/../rust-core/target/aarch64-apple-ios/release/libchat_online_rust.a"
           - "-framework Security"
           - "-framework SystemConfiguration"
           - "-lresolv"
         TARGETED_DEVICE_FAMILY: "1,2"
-        GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
