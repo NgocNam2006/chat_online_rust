@@ -11,8 +11,8 @@ android {
         applicationId = "com.chatonline.io"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "3.1-rust"
+        versionCode = 5
+        versionName = "3.2-rust"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

@@ -313,17 +313,29 @@ fun MainAppScaffold(
         selectedTabIndex = if (mappedIdx >= 0) mappedIdx else 0
     }
     val currentTab = tabs.getOrElse(selectedTabIndex) { tabs.first() }
-    LaunchedEffect(currentTab.route) {
-        lastSelectedRoute = currentTab.route
-    }
     val announcement by storage.observeSystemAnnouncement().collectAsState(initial = "")
     var dismissedBannerText by remember { mutableStateOf<String?>(null) }
+    var dismissedPinnedText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pinnedAnnouncement.content) {
+        if (pinnedAnnouncement.content.trim() != dismissedPinnedText) {
+            dismissedPinnedText = null
+        }
+    }
 
     var showHeaderMenu by remember { mutableStateOf(false) }
     var feedSearchExpanded by remember { mutableStateOf(false) }
     var feedCreatePostSignal by remember { mutableIntStateOf(0) }
     var feedOpenGroupsSignal by remember { mutableIntStateOf(0) }
     var feedToggleBookmarkedSignal by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(currentTab.route) {
+        if (lastSelectedRoute == "feed" && currentTab.route != "feed") {
+            feedOpenGroupsSignal = 0
+            feedCreatePostSignal = 0
+            feedToggleBookmarkedSignal = 0
+        }
+        lastSelectedRoute = currentTab.route
+    }
 
     var showReelsDialog by remember { mutableStateOf(false) }
     var showFanpagesDialog by remember { mutableStateOf(false) }
@@ -761,6 +773,9 @@ fun MainAppScaffold(
                     onSelect = { idx ->
                         viewingProfileUserId = null
                         directPrivatePartnerId = null
+                        feedOpenGroupsSignal = 0
+                        feedCreatePostSignal = 0
+                        feedToggleBookmarkedSignal = 0
                         selectedTabIndex = idx
                     }
                 )
@@ -788,7 +803,10 @@ fun MainAppScaffold(
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
-                                onClick = { dismissedBannerText = announcement },
+                                onClick = {
+                                    dismissedBannerText = announcement
+                                    dismissedPinnedText = announcement.trim()
+                                },
                                 modifier = Modifier.size(26.dp)
                             ) {
                                 Icon(
@@ -802,10 +820,13 @@ fun MainAppScaffold(
                     }
                 }
 
-                val showSystemBanner = announcement.isNotBlank() && announcement != dismissedBannerText
+                val pinnedTrim = pinnedAnnouncement.content.trim()
+                val isSameAsSystem = announcement.isNotBlank() && pinnedTrim == announcement.trim()
+                val isPinnedDismissed = pinnedTrim == dismissedPinnedText || pinnedTrim == dismissedBannerText?.trim()
                 if (pinnedAnnouncement.active &&
-                    pinnedAnnouncement.content.isNotBlank() &&
-                    !(showSystemBanner && pinnedAnnouncement.content.trim() == announcement.trim())
+                    pinnedTrim.isNotBlank() &&
+                    !isSameAsSystem &&
+                    !isPinnedDismissed
                 ) {
                     Surface(
                         color = Color(0xFFE7F3FF),
@@ -814,8 +835,8 @@ fun MainAppScaffold(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
                             Icon(
                                 Icons.Default.Campaign,
@@ -836,7 +857,20 @@ fun MainAppScaffold(
                                 Text(
                                     text = pinnedAnnouncement.content,
                                     fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    softWrap = true,
                                     color = Color(0xFF1E293B)
+                                )
+                            }
+                            IconButton(
+                                onClick = { dismissedPinnedText = pinnedTrim },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Ẩn",
+                                    tint = FacebookBlue,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
                         }

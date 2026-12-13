@@ -1,6 +1,6 @@
 [package]
 name = "chat_online_rust"
-version = "3.1.0"
+version = "3.2.0"
 edition = "2021"
 description = "Chat Online Native Rust Core (Android JNI + iOS FFI + Windows Tauri) for com.chatonline.io"
 

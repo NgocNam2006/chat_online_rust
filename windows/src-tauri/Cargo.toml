@@ -1,6 +1,6 @@
 [package]
 name = "chat_online_rust_windows"
-version = "3.1.0"
+version = "3.2.0"
 edition = "2021"
 description = "Chat Online Rust Windows Desktop (Tauri v2 + Rust Core)"
 

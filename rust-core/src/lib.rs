@@ -17,7 +17,7 @@ mod android_jni {
         env: JNIEnv,
         _class: JClass,
     ) -> jstring {
-        env.new_string("Chat Online Rust Core v3.1-rust")
+        env.new_string("Chat Online Rust Core v3.2-rust")
             .map(|s| s.into_raw())
             .unwrap_or(std::ptr::null_mut())
     }
@@ -183,7 +183,7 @@ mod ios_ffi {
                     let resp = match (method, path) {
                         (Method::Get, "/config.js") => {
                             let cfg = format!(
-                                "window.CHAT_ONLINE_CONFIG = {{ siteDomain: \"com.chatonline.io\", appVersion: \"3.1-rust\", firebase: {{ apiKey: {:?}, authDomain: \"chat-online-rust-747.firebaseapp.com\", projectId: \"chat-online-rust-747\", storageBucket: \"chat-online-rust-747.firebasestorage.app\", messagingSenderId: \"573246024457\", appId: \"1:573246024457:web:ac67a5a62b40206956c1d8\" }} }};",
+                                "window.CHAT_ONLINE_CONFIG = {{ siteDomain: \"com.chatonline.io\", appVersion: \"3.2-rust\", firebase: {{ apiKey: {:?}, authDomain: \"chat-online-rust-747.firebaseapp.com\", projectId: \"chat-online-rust-747\", storageBucket: \"chat-online-rust-747.firebasestorage.app\", messagingSenderId: \"573246024457\", appId: \"1:573246024457:web:ac67a5a62b40206956c1d8\" }} }};",
                                 api_key
                             );
                             respond_bytes(cfg.into_bytes(), "application/javascript; charset=utf-8", 200)

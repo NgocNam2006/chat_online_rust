@@ -8,7 +8,7 @@ fn get_firebase_config() -> Value {
     let api_key = option_env!("FIREBASE_API_KEY").unwrap_or("").trim();
     json!({
         "siteDomain": "com.chatonline.io",
-        "appVersion": "3.1-rust",
+        "appVersion": "3.2-rust",
         "firebase": {
             "apiKey": api_key,
             "authDomain": "chat-online-rust-747.firebaseapp.com",
