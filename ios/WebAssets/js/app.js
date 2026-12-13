@@ -586,8 +586,8 @@ function render() {
       </header>
 
       ${showBanner ? `
-        <div class="banner">
-          <span>📢 ${esc(state.sysConfig.announcement)}</span>
+        <div class="banner" style="align-items:flex-start;">
+          <span style="white-space:pre-wrap;word-break:break-word;line-height:1.45;flex:1;">📢 ${esc(state.sysConfig.announcement)}</span>
           <button class="banner-close" id="btn-dismiss-banner">×</button>
         </div>` : ""}
 

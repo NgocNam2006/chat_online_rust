@@ -483,8 +483,10 @@ fun AdminDashboardScreen(
                         OutlinedTextField(
                             value = announcementInput,
                             onValueChange = { announcementInput = it },
-                            placeholder = { Text("Nhập thông báo gửi tới toàn bộ thành viên (để trống để tắt)...") },
-                            singleLine = true,
+                            placeholder = { Text("Nhập thông báo gửi tới toàn bộ thành viên (có thể xuống dòng, để trống để tắt)...") },
+                            singleLine = false,
+                            minLines = 3,
+                            maxLines = 8,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         )

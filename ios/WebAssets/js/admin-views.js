@@ -92,7 +92,7 @@ function buildAdminSystemTab(state, helpers, isFullAdmin) {
 
       <div class="card card-pad">
         <div style="font-weight:700;margin-bottom:8px;">Thông báo chạy trên đầu ứng dụng</div>
-        <input id="adm-ann-input" class="input" value="${esc(state.sysConfig.announcement)}" placeholder="Nhập thông báo..." style="margin-bottom:8px;" />
+        <textarea id="adm-ann-input" class="input" rows="3" placeholder="Nhập thông báo (có thể bấm Enter để xuống dòng)..." style="margin-bottom:8px;resize:vertical;">${esc(state.sysConfig.announcement)}</textarea>
         <div style="display:flex;gap:8px;margin-bottom:14px;">
           <button class="btn btn-primary btn-sm" id="adm-ann-save">Phát thông báo</button>
           <button class="btn btn-outline btn-sm" id="adm-ann-clear">Gỡ bỏ</button>

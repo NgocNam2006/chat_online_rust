@@ -774,13 +774,15 @@ fun MainAppScaffold(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
                             Text(
                                 text = "📢 $announcement",
                                 color = Color(0xFF92400E),
                                 fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                softWrap = true,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
                             )
