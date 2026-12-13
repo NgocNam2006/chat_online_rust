@@ -12,6 +12,9 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: Sources
+      - path: WebAssets
+        type: folder
+        buildPhase: resources
     info:
       path: Info.plist
     settings:
