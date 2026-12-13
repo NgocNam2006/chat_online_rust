@@ -6,16 +6,20 @@ use serde_json::{json, Value};
 #[tauri::command]
 fn get_firebase_config() -> Value {
     let api_key = option_env!("FIREBASE_API_KEY").unwrap_or("").trim();
+    let pkg = option_env!("APP_PACKAGE_ID").unwrap_or("com.chatonline.io").trim();
+    let proj = option_env!("FIREBASE_PROJECT_ID").unwrap_or("chat-online-rust-747").trim();
+    let sender = option_env!("FIREBASE_SENDER_ID").unwrap_or("573246024457").trim();
+    let web_app_id = option_env!("FIREBASE_WEB_APP_ID").unwrap_or("1:573246024457:web:ac67a5a62b40206956c1d8").trim();
     json!({
-        "siteDomain": "com.chatonline.io",
+        "siteDomain": pkg,
         "appVersion": "3.2-rust",
         "firebase": {
             "apiKey": api_key,
-            "authDomain": "chat-online-rust-747.firebaseapp.com",
-            "projectId": "chat-online-rust-747",
-            "storageBucket": "chat-online-rust-747.firebasestorage.app",
-            "messagingSenderId": "573246024457",
-            "appId": "1:573246024457:web:ac67a5a62b40206956c1d8"
+            "authDomain": format!("{}.firebaseapp.com", proj),
+            "projectId": proj,
+            "storageBucket": format!("{}.firebasestorage.app", proj),
+            "messagingSenderId": sender,
+            "appId": web_app_id
         }
     })
 }

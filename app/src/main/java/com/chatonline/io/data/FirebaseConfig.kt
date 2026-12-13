@@ -13,8 +13,9 @@ import com.google.firebase.FirebaseOptions
  */
 object FirebaseConfig {
     val DEFAULT_API_KEY: String = BuildConfig.FIREBASE_API_KEY
-    const val DEFAULT_APP_ID = "1:573246024457:android:b7d395b6a25d811856c1d8"
-    const val DEFAULT_PROJECT_ID = "chat-online-rust-747"
+    val DEFAULT_APP_ID: String = BuildConfig.FIREBASE_ANDROID_APP_ID
+    val DEFAULT_PROJECT_ID: String = BuildConfig.FIREBASE_PROJECT_ID
+    val DEFAULT_SENDER_ID: String = BuildConfig.FIREBASE_SENDER_ID
 
     fun ensureInitialized(context: Context): Boolean {
         if (FirebaseApp.getApps(context).isNotEmpty()) return true
@@ -39,8 +40,8 @@ object FirebaseConfig {
                     .setApiKey(apiKey)
                     .setApplicationId(appId)
                     .setProjectId(projectId)
-                    .setGcmSenderId("573246024457")
-                    .setStorageBucket("chat-online-rust-747.firebasestorage.app")
+                    .setGcmSenderId(DEFAULT_SENDER_ID)
+                    .setStorageBucket("$projectId.firebasestorage.app")
                     .build()
                 FirebaseApp.initializeApp(context.applicationContext, options)
                 true

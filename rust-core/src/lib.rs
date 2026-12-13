@@ -182,9 +182,13 @@ mod ios_ffi {
 
                     let resp = match (method, path) {
                         (Method::Get, "/config.js") => {
+                            let pkg = option_env!("APP_PACKAGE_ID").unwrap_or("com.chatonline.io").trim();
+                            let proj = option_env!("FIREBASE_PROJECT_ID").unwrap_or("chat-online-rust-747").trim();
+                            let sender = option_env!("FIREBASE_SENDER_ID").unwrap_or("573246024457").trim();
+                            let web_app_id = option_env!("FIREBASE_WEB_APP_ID").unwrap_or("1:573246024457:web:ac67a5a62b40206956c1d8").trim();
                             let cfg = format!(
-                                "window.CHAT_ONLINE_CONFIG = {{ siteDomain: \"com.chatonline.io\", appVersion: \"3.2-rust\", firebase: {{ apiKey: {:?}, authDomain: \"chat-online-rust-747.firebaseapp.com\", projectId: \"chat-online-rust-747\", storageBucket: \"chat-online-rust-747.firebasestorage.app\", messagingSenderId: \"573246024457\", appId: \"1:573246024457:web:ac67a5a62b40206956c1d8\" }} }};",
-                                api_key
+                                "window.CHAT_ONLINE_CONFIG = {{ siteDomain: {:?}, appVersion: \"3.2-rust\", firebase: {{ apiKey: {:?}, authDomain: {:?}, projectId: {:?}, storageBucket: {:?}, messagingSenderId: {:?}, appId: {:?} }} }};",
+                                pkg, api_key, format!("{}.firebaseapp.com", proj), proj, format!("{}.firebasestorage.app", proj), sender, web_app_id
                             );
                             respond_bytes(cfg.into_bytes(), "application/javascript; charset=utf-8", 200)
                         }

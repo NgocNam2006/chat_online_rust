@@ -8,7 +8,8 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.chatonline.io"
+        val pkgId = (System.getenv("APP_PACKAGE_ID") ?: "").trim().ifEmpty { "com.chatonline.io" }
+        applicationId = pkgId
         minSdk = 26
         targetSdk = 34
         versionCode = 5
@@ -21,7 +22,23 @@ android {
         val firebaseApiKey = (System.getenv("FIREBASE_API_KEY") ?: "")
             .trim()
             .replace("\"", "\\\"")
+        val firebaseProjectId = (System.getenv("FIREBASE_PROJECT_ID") ?: "")
+            .trim()
+            .ifEmpty { "chat-online-rust-747" }
+            .replace("\"", "\\\"")
+        val firebaseAndroidAppId = (System.getenv("FIREBASE_ANDROID_APP_ID") ?: "")
+            .trim()
+            .ifEmpty { "1:573246024457:android:b7d395b6a25d811856c1d8" }
+            .replace("\"", "\\\"")
+        val firebaseSenderId = (System.getenv("FIREBASE_SENDER_ID") ?: "")
+            .trim()
+            .ifEmpty { "573246024457" }
+            .replace("\"", "\\\"")
+
         buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
+        buildConfigField("String", "FIREBASE_ANDROID_APP_ID", "\"$firebaseAndroidAppId\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"$firebaseSenderId\"")
 
         val smtpEmail = (System.getenv("SMTP_EMAIL") ?: "Nam858307@gmail.com")
             .trim()
