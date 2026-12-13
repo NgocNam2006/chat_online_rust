@@ -572,7 +572,7 @@ final class FirebaseStore: ObservableObject {
         guard let db = db, let user = currentUser else { return }
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        db.collection("social_posts").addData([
+        db.collection("social_posts").addDocument(data: [
             "authorId": user.id,
             "authorName": user.displayName,
             "authorAvatar": user.avatarUrl,
@@ -598,7 +598,7 @@ final class FirebaseStore: ObservableObject {
 
     func createStory(content: String, bgColor: String = "#1877F2") {
         guard let db = db, let user = currentUser, !content.isEmpty else { return }
-        db.collection("stories").addData([
+        db.collection("stories").addDocument(data: [
             "authorId": user.id,
             "authorName": user.displayName,
             "content": content,
@@ -611,7 +611,7 @@ final class FirebaseStore: ObservableObject {
         guard let db = db, let user = currentUser else { return }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        db.collection("global_chat").addData([
+        db.collection("global_chat").addDocument(data: [
             "senderId": user.id,
             "senderName": user.displayName,
             "text": t,
@@ -647,7 +647,7 @@ final class FirebaseStore: ObservableObject {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         let chatId = [user.id, peerId].sorted().joined(separator: "_")
-        db.collection("private_chats").document(chatId).collection("messages").addData([
+        db.collection("private_chats").document(chatId).collection("messages").addDocument(data: [
             "senderId": user.id,
             "senderName": user.displayName,
             "text": t,
@@ -662,7 +662,7 @@ final class FirebaseStore: ObservableObject {
             "balance": FieldValue.increment(delta),
             "updatedAt": FieldValue.serverTimestamp()
         ], merge: true)
-        db.collection("wallet_transactions").addData([
+        db.collection("wallet_transactions").addDocument(data: [
             "userId": uid,
             "type": type,
             "amount": delta,
@@ -699,7 +699,7 @@ final class FirebaseStore: ObservableObject {
                     "balance": FieldValue.increment(amount),
                     "updatedAt": FieldValue.serverTimestamp()
                 ], merge: true)
-                db.collection("wallet_transactions").addData([
+                db.collection("wallet_transactions").addDocument(data: [
                     "userId": targetId,
                     "type": "transfer_in",
                     "amount": amount,
@@ -744,7 +744,7 @@ final class FirebaseStore: ObservableObject {
 
     func sendDoDenChat(_ text: String) {
         guard let db = db, let user = currentUser, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        db.collection("doden_chat").addData([
+        db.collection("doden_chat").addDocument(data: [
             "senderId": user.id,
             "senderName": user.displayName,
             "text": text,
@@ -754,7 +754,7 @@ final class FirebaseStore: ObservableObject {
 
     func postDoDenAnnouncement(_ text: String) {
         guard let db = db else { return }
-        db.collection("doden_announcements").addData([
+        db.collection("doden_announcements").addDocument(data: [
             "text": text,
             "createdAt": FieldValue.serverTimestamp()
         ])
@@ -762,7 +762,7 @@ final class FirebaseStore: ObservableObject {
 
     func createTienLenRoom(name: String, maxPlayers: Int, botCount: Int, betAmount: Double) {
         guard let db = db, let user = currentUser else { return }
-        db.collection("tienlen_rooms").addData([
+        db.collection("tienlen_rooms").addDocument(data: [
             "name": name.isEmpty ? "Phòng của \(user.displayName)" : name,
             "hostId": user.id,
             "hostName": user.displayName,
@@ -777,7 +777,7 @@ final class FirebaseStore: ObservableObject {
 
     func createCommunityGroup(name: String, description: String, category: String) {
         guard let db = db, let user = currentUser, !name.isEmpty else { return }
-        db.collection("community_groups").addData([
+        db.collection("community_groups").addDocument(data: [
             "name": name,
             "description": description,
             "category": category,
@@ -799,7 +799,7 @@ final class FirebaseStore: ObservableObject {
 
     func createFanpage(name: String, category: String, description: String) {
         guard let db = db, let user = currentUser, !name.isEmpty else { return }
-        db.collection("fanpages").addData([
+        db.collection("fanpages").addDocument(data: [
             "name": name,
             "category": category,
             "description": description,
