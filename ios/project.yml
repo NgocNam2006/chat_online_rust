@@ -5,6 +5,11 @@ options:
     iOS: "15.0"
   xcodeVersion: "15.0"
 
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.0.0
+
 targets:
   ChatOnlineRust:
     type: application
@@ -12,17 +17,21 @@ targets:
     deploymentTarget: "15.0"
     sources:
       - path: Sources
-      - path: WebAssets
-        type: folder
+      - path: GoogleService-Info.plist
         buildPhase: resources
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseFirestore
     settings:
       base:
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.chatonline.io
         PRODUCT_NAME: ChatOnlineRust
-        MARKETING_VERSION: "3.2.0"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "3.3.0"
+        CURRENT_PROJECT_VERSION: "6"
         SWIFT_VERSION: "5.9"
         SWIFT_OBJC_BRIDGING_HEADER: ChatOnlineRust-Bridging-Header.h
         OTHER_LDFLAGS:

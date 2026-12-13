@@ -1,4 +1,4 @@
-name: Build Chat Online Rust iOS IPA
+name: Build Chat Online Rust iOS IPA (SwiftUI + Firebase SDK)
 
 on:
   workflow_dispatch:
@@ -26,7 +26,6 @@ jobs:
         env:
           APP_PACKAGE_ID: ${{ secrets.APP_PACKAGE_ID }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_WEB_APP_ID: ${{ secrets.FIREBASE_WEB_APP_ID }}
           FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
           SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
@@ -38,22 +37,56 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate Xcode Project & Inject Secrets
+      - name: Generate GoogleService-Info.plist & Xcode Project
         working-directory: ios
         env:
           APP_PACKAGE_ID: ${{ secrets.APP_PACKAGE_ID }}
-          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_IOS_API_KEY: ${{ secrets.FIREBASE_IOS_API_KEY }}
+          FIREBASE_IOS_APP_ID: ${{ secrets.FIREBASE_IOS_APP_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
         run: |
-          if [ -n "$APP_PACKAGE_ID" ]; then
-            sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER: .*/PRODUCT_BUNDLE_IDENTIFIER: $APP_PACKAGE_ID/" project.yml
-          fi
-          xcodegen generate
-          /usr/libexec/PlistBuddy -c "Set :FIREBASE_API_KEY $FIREBASE_API_KEY" Info.plist
-          if [ -n "$APP_PACKAGE_ID" ]; then
-            /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $APP_PACKAGE_ID" Info.plist
-          fi
+          BUNDLE_ID="${APP_PACKAGE_ID:-com.chatonline.io}"
+          PROJ_ID="${FIREBASE_PROJECT_ID:-chat-online-rust-747}"
+          SENDER_ID="${FIREBASE_SENDER_ID:-573246024457}"
+          cat > GoogleService-Info.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>API_KEY</key>
+            <string>${FIREBASE_IOS_API_KEY}</string>
+            <key>GCM_SENDER_ID</key>
+            <string>${SENDER_ID}</string>
+            <key>PLIST_VERSION</key>
+            <string>1</string>
+            <key>BUNDLE_ID</key>
+            <string>${BUNDLE_ID}</string>
+            <key>PROJECT_ID</key>
+            <string>${PROJ_ID}</string>
+            <key>STORAGE_BUCKET</key>
+            <string>${PROJ_ID}.firebasestorage.app</string>
+            <key>IS_ADS_ENABLED</key>
+            <false/>
+            <key>IS_ANALYTICS_ENABLED</key>
+            <false/>
+            <key>IS_APPINVITE_ENABLED</key>
+            <true/>
+            <key>IS_GCM_ENABLED</key>
+            <true/>
+            <key>IS_SIGNIN_ENABLED</key>
+            <true/>
+            <key>GOOGLE_APP_ID</key>
+            <string>${FIREBASE_IOS_APP_ID}</string>
+          </dict>
+          </plist>
+          EOF
 
-      - name: Build Unsigned iOS App & Package IPA
+          sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER: .*/PRODUCT_BUNDLE_IDENTIFIER: $BUNDLE_ID/" project.yml
+          xcodegen generate
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" Info.plist
+
+      - name: Build Native SwiftUI + Firebase SDK iOS App & Package IPA
         working-directory: ios
         run: |
           xcodebuild \

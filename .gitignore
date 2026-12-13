@@ -6,3 +6,12 @@
 *.apk
 local.properties
 .DS_Store
+ios/GoogleService-Info.plist
+ios/build/
+ios/*.xcodeproj
+ios/*.ipa
+windows/bin/
+windows/obj/
+windows/publish/
+windows/*.exe
+windows/chat_online_rust.dll

@@ -3,7 +3,7 @@ pub mod smtp;
 pub mod tienlen;
 
 // =========================================================================
-// Android JNI Exports
+// Android JNI Exports (libchat_online_rust.so)
 // =========================================================================
 #[cfg(target_os = "android")]
 mod android_jni {
@@ -17,7 +17,7 @@ mod android_jni {
         env: JNIEnv,
         _class: JClass,
     ) -> jstring {
-        env.new_string("Chat Online Rust Core v3.2-rust")
+        env.new_string("Chat Online Rust Core v3.3-rust")
             .map(|s| s.into_raw())
             .unwrap_or(std::ptr::null_mut())
     }
@@ -97,126 +97,110 @@ mod android_jni {
 }
 
 // =========================================================================
-// iOS C-ABI FFI + Embedded Rust Local HTTP Server
+// Universal C-ABI FFI Exports for iOS (libchat_online_rust.a) & Windows (chat_online_rust.dll)
 // =========================================================================
-#[cfg(target_os = "ios")]
-mod ios_ffi {
-    use super::smtp;
-    use serde::Deserialize;
-    use serde_json::json;
-    use std::ffi::CStr;
+#[cfg(not(target_os = "android"))]
+mod native_ffi {
+    use super::{security, smtp, tienlen};
+    use std::ffi::{CStr, CString};
     use std::os::raw::c_char;
-    use std::path::PathBuf;
-    use std::sync::OnceLock;
-    use std::thread;
-    use tiny_http::{Header, Method, Response, Server, StatusCode};
-
-    static IOS_PORT: OnceLock<u16> = OnceLock::new();
-
-    #[derive(Deserialize)]
-    struct OtpReq {
-        email: String,
-        #[serde(alias = "otp")]
-        code: String,
-        #[serde(default)]
-        purpose: String,
-        #[serde(rename = "recipientName", default)]
-        recipient_name: String,
-    }
+    use std::panic::catch_unwind;
 
     fn cstr_to_string(ptr: *const c_char) -> String {
         if ptr.is_null() { return String::new(); }
         unsafe { CStr::from_ptr(ptr).to_string_lossy().into_owned() }
     }
 
-    fn hdr(k: &str, v: &str) -> Header {
-        Header::from_bytes(k.as_bytes(), v.as_bytes()).unwrap()
-    }
-
-    fn respond_bytes(data: Vec<u8>, ct: &str, status: u16) -> Response<std::io::Cursor<Vec<u8>>> {
-        Response::from_data(data)
-            .with_status_code(StatusCode(status))
-            .with_header(hdr("Content-Type", ct))
-            .with_header(hdr("Cache-Control", "no-cache"))
-            .with_header(hdr("Access-Control-Allow-Origin", "*"))
-    }
-
-    fn mime_for(path: &str) -> &'static str {
-        if path.ends_with(".html") { "text/html; charset=utf-8" }
-        else if path.ends_with(".js") { "application/javascript; charset=utf-8" }
-        else if path.ends_with(".css") { "text/css; charset=utf-8" }
-        else if path.ends_with(".png") { "image/png" }
-        else if path.ends_with(".json") { "application/json; charset=utf-8" }
-        else { "application/octet-stream" }
+    fn string_to_cptr(s: String) -> *mut c_char {
+        CString::new(s).unwrap_or_else(|_| CString::new("").unwrap()).into_raw()
     }
 
     #[no_mangle]
-    pub extern "C" fn rust_start_ios_server(
-        assets_dir: *const c_char,
-        firebase_api_key: *const c_char,
-    ) -> u16 {
-        let dir = PathBuf::from(cstr_to_string(assets_dir));
-        let api_key = cstr_to_string(firebase_api_key);
-        *IOS_PORT.get_or_init(|| {
-            let server = Server::http("127.0.0.1:46281")
-                .or_else(|_| Server::http("127.0.0.1:0"))
-                .expect("Failed to bind iOS local Rust server");
-            let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(46281);
+    pub extern "C" fn rust_engine_version() -> *mut c_char {
+        string_to_cptr("Chat Online Rust Core v3.3-rust".to_string())
+    }
 
-            thread::spawn(move || {
-                for mut req in server.incoming_requests() {
-                    let raw = req.url().to_string();
-                    let path = raw.split('?').next().unwrap_or("/");
-                    let method = req.method().clone();
+    #[no_mangle]
+    pub extern "C" fn rust_verify_totp(secret: *const c_char, code: *const c_char) -> bool {
+        let s = cstr_to_string(secret);
+        let c = cstr_to_string(code);
+        catch_unwind(|| security::verify_totp(&s, &c)).unwrap_or(false)
+    }
 
-                    if method == Method::Options {
-                        let _ = req.respond(
-                            Response::from_data(Vec::<u8>::new())
-                                .with_status_code(StatusCode(204))
-                                .with_header(hdr("Access-Control-Allow-Origin", "*"))
-                                .with_header(hdr("Access-Control-Allow-Methods", "GET, POST, OPTIONS"))
-                                .with_header(hdr("Access-Control-Allow-Headers", "Content-Type")),
-                        );
-                        continue;
-                    }
+    #[no_mangle]
+    pub extern "C" fn rust_send_otp_email(
+        to_email: *const c_char,
+        code: *const c_char,
+        purpose: *const c_char,
+        recipient_name: *const c_char,
+    ) -> *mut c_char {
+        let to = cstr_to_string(to_email);
+        let c = cstr_to_string(code);
+        let p = cstr_to_string(purpose);
+        let r = cstr_to_string(recipient_name);
+        let res = catch_unwind(|| smtp::send_otp_email(&to, &c, &p, &r))
+            .unwrap_or_else(|_| Err("Rust SMTP panic".to_string()));
+        match res {
+            Ok(()) => string_to_cptr(String::new()),
+            Err(e) => string_to_cptr(e),
+        }
+    }
 
-                    let resp = match (method, path) {
-                        (Method::Get, "/config.js") => {
-                            let pkg = option_env!("APP_PACKAGE_ID").unwrap_or("com.chatonline.io").trim();
-                            let proj = option_env!("FIREBASE_PROJECT_ID").unwrap_or("chat-online-rust-747").trim();
-                            let sender = option_env!("FIREBASE_SENDER_ID").unwrap_or("573246024457").trim();
-                            let web_app_id = option_env!("FIREBASE_WEB_APP_ID").unwrap_or("1:573246024457:web:ac67a5a62b40206956c1d8").trim();
-                            let cfg = format!(
-                                "window.CHAT_ONLINE_CONFIG = {{ siteDomain: {:?}, appVersion: \"3.2-rust\", firebase: {{ apiKey: {:?}, authDomain: {:?}, projectId: {:?}, storageBucket: {:?}, messagingSenderId: {:?}, appId: {:?} }} }};",
-                                pkg, api_key, format!("{}.firebaseapp.com", proj), proj, format!("{}.firebasestorage.app", proj), sender, web_app_id
-                            );
-                            respond_bytes(cfg.into_bytes(), "application/javascript; charset=utf-8", 200)
-                        }
-                        (Method::Post, "/api/send-otp.php") | (Method::Post, "/api/send-otp") => {
-                            let mut body = String::new();
-                            let _ = req.as_reader().read_to_string(&mut body);
-                            match serde_json::from_str::<OtpReq>(&body) {
-                                Ok(p) => match smtp::send_otp_email(&p.email, &p.code, &p.purpose, &p.recipient_name) {
-                                    Ok(()) => respond_bytes(json!({"ok": true}).to_string().into_bytes(), "application/json", 200),
-                                    Err(e) => respond_bytes(json!({"ok": false, "error": e}).to_string().into_bytes(), "application/json", 500),
-                                },
-                                Err(e) => respond_bytes(json!({"ok": false, "error": e.to_string()}).to_string().into_bytes(), "application/json", 400),
-                            }
-                        }
-                        (Method::Get, rel) => {
-                            let clean = if rel == "/" { "index.html" } else { rel.trim_start_matches('/') };
-                            let target = dir.join(clean);
-                            match std::fs::read(&target) {
-                                Ok(bytes) => respond_bytes(bytes, mime_for(clean), 200),
-                                Err(_) => respond_bytes(b"Not Found".to_vec(), "text/plain", 404),
-                            }
-                        }
-                        _ => respond_bytes(b"Method Not Allowed".to_vec(), "text/plain", 405),
-                    };
-                    let _ = req.respond(resp);
-                }
-            });
-            port
-        })
+    #[no_mangle]
+    pub extern "C" fn rust_tienlen_can_beat(
+        play_ptr: *const i32,
+        play_len: usize,
+        table_ptr: *const i32,
+        table_len: usize,
+    ) -> bool {
+        let play = if play_ptr.is_null() || play_len == 0 {
+            &[]
+        } else {
+            unsafe { std::slice::from_raw_parts(play_ptr, play_len) }
+        };
+        let table = if table_ptr.is_null() || table_len == 0 {
+            &[]
+        } else {
+            unsafe { std::slice::from_raw_parts(table_ptr, table_len) }
+        };
+        catch_unwind(|| tienlen::can_beat(play, table)).unwrap_or(false)
+    }
+
+    #[no_mangle]
+    pub extern "C" fn rust_tienlen_choose_bot_move(
+        hand_ptr: *const i32,
+        hand_len: usize,
+        table_ptr: *const i32,
+        table_len: usize,
+        out_ptr: *mut i32,
+        out_cap: usize,
+    ) -> usize {
+        let hand = if hand_ptr.is_null() || hand_len == 0 {
+            &[]
+        } else {
+            unsafe { std::slice::from_raw_parts(hand_ptr, hand_len) }
+        };
+        let table = if table_ptr.is_null() || table_len == 0 {
+            &[]
+        } else {
+            unsafe { std::slice::from_raw_parts(table_ptr, table_len) }
+        };
+        let mv = catch_unwind(|| tienlen::choose_bot_move(hand, table)).unwrap_or_default();
+        let n = mv.len().min(out_cap);
+        if !out_ptr.is_null() && n > 0 {
+            unsafe {
+                std::ptr::copy_nonoverlapping(mv.as_ptr(), out_ptr, n);
+            }
+        }
+        n
+    }
+
+    #[no_mangle]
+    pub extern "C" fn rust_free_string(ptr: *mut c_char) {
+        if !ptr.is_null() {
+            unsafe {
+                let _ = CString::from_raw(ptr);
+            }
+        }
     }
 }

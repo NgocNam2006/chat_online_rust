@@ -1,21 +1,19 @@
-## Chat Online Rust v3.1-rust (`com.chatonline.io`)
+# Chat Online Rust (`v3.3-rust`)
 
-Phiên bản đa nền tảng (**Android • iOS • Windows**) đồng bộ **100% giao diện & tính năng nguyên bản** kết hợp lõi **Rust Native (`rust-core`)** và dự án Firebase **`chat-online-rust-747`**.
+Ứng dụng mạng xã hội & trò chơi đa nền tảng **100% Native** (tuyệt đối **không dùng WebView**), chia sẻ chung lõi **Rust Core (`rust-core/`)** và đồng bộ thời gian thực trên **Firebase (`chat-online-rust-747`)**.
 
-### Các tệp tải về trong bản phát hành này
-| Nền tảng | Tệp cài đặt | Kiến trúc & Ghi chú |
-| :--- | :--- | :--- |
-| **Android** | `Chat-Online-Rust-v3.1-rust.apk` | Jetpack Compose Material3 + Rust Native JNI (`arm64-v8a` & `armeabi-v7a`) |
-| **iOS** | `Chat-Online-Rust-v3.1-rust.ipa` | iOS `arm64` unsigned (cài qua TrollStore / AltStore / Sideloadly / ESign) + Embedded Rust Server |
-| **Windows** | `Chat-Online-Rust-v3.1-rust-Setup.exe` | Trình cài đặt chuẩn NSIS (Tauri v2 + Rust Core, tạo shortcut Start Menu/Desktop & gỡ cài đặt) |
+## Kiến trúc đa nền tảng (v3.3-rust)
 
-### Tính năng & Nâng cấp trong v3.1-rust
-- **Đồng bộ 100% giao diện & tính năng giữa cả 3 nền tảng:**
-  - Mạng xã hội đầy đủ: Bảng tin, Stories 24h, Bộ lọc bài viết, Reels, Bài viết đã lưu, Bạn bè & Tìm kiếm, Thông báo & Lời mời kết bạn, Hồ sơ cá nhân, Chế độ Sáng/Tối.
-  - Chat realtime (Firebase `chat-online-rust-747`): Chat Chung, Chat Riêng 1-1, Chat Nhóm, Bình chọn, Phản hồi & Ghim tin nhắn.
-  - Hội nhóm cộng đồng (giao diện 1:1 Facebook), Trang & Quảng cáo, Trung tâm Bảo mật 2FA TOTP, Admin Control Panel 5 tab.
-  - Đơn hàng & Thanh toán (đơn vị **Coin**, cảnh báo tiền ảo, Chuyển Coin có lịch sử, Trả góp, Nhập Voucher, Lịch sử giao dịch).
-  - Kho trò chơi: **Đỏ Đen** multiplayer 20 giây (thông báo toàn server thắng >= 50 triệu Coin + chat live + lịch sử cược) và **Tiến Lên Miền Nam** (2/3/4 người + Bot AI Rust + phân hạng Nhất 70% / Nhì 30% / Ba hoàn 50% / Bét mất 100% + chat riêng từng phòng).
-  - Trang **Donate** tích hợp mã **VietQR** (bản Android & iOS có nút mở trực tiếp app Vietcombank; bản Windows hiển thị mã VietQR & sao chép STK).
-- **Lõi Rust Native (`rust-core`):** Xử lý gửi mã OTP qua Email SMTP (`lettre` + `rustls`), xác thực 2FA TOTP (RFC-6238), Bot AI & luật Tiến Lên Miền Nam.
-- **Sửa triệt để lỗi tự đăng xuất khi thoát ứng dụng** trên cả Android, iOS và Windows.
+| Nền tảng | UI Native | Tích hợp Rust Core | Dữ liệu Firebase | Định dạng đóng gói |
+| :--- | :--- | :--- | :--- | :--- |
+| **Android** (`app/`) | Jetpack Compose Material 3 (Kotlin) | `libchat_online_rust.so` (JNI) | Firebase Android SDK (`Firestore`) | `Chat-Online-Rust-v3.3-rust.apk` |
+| **iOS** (`ios/`) | **SwiftUI** (chuẩn Apple, iOS 15+) | `libchat_online_rust.a` (Static C-ABI) | **Firebase iOS SDK (SPM)** (`FirebaseCore`, `FirebaseFirestore`) | `Chat-Online-Rust-v3.3-rust.ipa` |
+| **Windows** (`windows/`) | **WinUI 3** (C# `.NET 8` / Windows App SDK 1.6) | `chat_online_rust.dll` (P/Invoke) | Firestore REST API v1 | `Chat-Online-Rust-v3.3-rust-Setup.exe` (NSIS) |
+
+## Rust Core (`rust-core/`)
+- Xác thực 2FA TOTP (RFC 6238 HMAC-SHA1 Base32).
+- Gửi email OTP qua SMTP TLS (`lettre`).
+- Động cơ luật chơi & AI Bot **Tiến Lên Miền Nam** (`tienlen_can_beat`, `tienlen_choose_bot_move`).
+
+## Cấu hình GitHub Actions Secrets
+Toàn bộ thông tin nhạy cảm (`APP_PACKAGE_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_IOS_APP_ID`, `FIREBASE_IOS_API_KEY`, `FIREBASE_WEB_APP_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_API_KEY`, `SMTP_EMAIL`, `SMTP_APP_PASSWORD`) được quản lý qua GitHub Actions Secrets và tự động tiêm vào quá trình build CI/CD.

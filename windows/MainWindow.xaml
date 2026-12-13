@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ChatOnlineRust.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Chat Online Rust v3.3 — Native WinUI 3">
+
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <!-- AUTH SCREEN -->
+        <ScrollViewer x:Name="AuthContainer" Visibility="Visible" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <StackPanel MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" Padding="24,48">
+                <TextBlock Text="Chat Online" FontSize="36" FontWeight="Bold" Foreground="#1877F2" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EngineSubtitleText" Text="Native WinUI 3 • Rust Core" FontSize="13" Opacity="0.7" HorizontalAlignment="Center" />
+
+                <Border CornerRadius="14" Padding="22" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <Button x:Name="BtnModeLogin" Content="Đăng nhập" Click="BtnModeLogin_Click" Style="{StaticResource AccentButtonStyle}" />
+                            <Button x:Name="BtnModeRegister" Content="Đăng ký" Click="BtnModeRegister_Click" />
+                        </StackPanel>
+
+                        <TextBox x:Name="TxtAuthUsername" Header="Tên đăng nhập" PlaceholderText="Nhập username..." />
+                        <TextBox x:Name="TxtAuthDisplayName" Header="Tên hiển thị" PlaceholderText="Tên của bạn..." Visibility="Collapsed" />
+                        <TextBox x:Name="TxtAuthEmail" Header="Email (tuỳ chọn)" PlaceholderText="email@example.com" Visibility="Collapsed" />
+                        <PasswordBox x:Name="TxtAuthPassword" Header="Mật khẩu" PlaceholderText="Nhập mật khẩu..." />
+                        <TextBox x:Name="TxtAuthTotp" Header="Mã xác thực 2FA (6 số)" PlaceholderText="123456" Visibility="Collapsed" />
+
+                        <TextBlock x:Name="TxtAuthFeedback" Foreground="#DC2626" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <Button x:Name="BtnAuthSubmit" Content="Đăng nhập" Click="BtnAuthSubmit_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Padding="0,10" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- MAIN APP SCAFFOLD (Full-width balanced, NO wasted side margins) -->
+        <Grid x:Name="MainContainer" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Top Bar: Left-aligned Menu (≡) + Brand + Primary Tabs, Right-aligned Balance + Theme + Logout -->
+            <Border Grid.Row="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button x:Name="BtnToggleSidebar" Content="☰" FontWeight="Bold" Click="BtnToggleSidebar_Click" ToolTipService.ToolTip="Menu" />
+                        <TextBlock Text="Chat Online" FontSize="20" FontWeight="Bold" Foreground="#1877F2" VerticalAlignment="Center" Margin="4,0,12,0" />
+                        <Button Content="🏠 Bảng tin" Tag="feed" Click="NavButton_Click" />
+                        <Button Content="💬 Chat" Tag="chat" Click="NavButton_Click" />
+                        <Button Content="🔔 Thông báo" Tag="notifications" Click="NavButton_Click" />
+                        <Button Content="❤️ Donate" Tag="donate" Click="NavButton_Click" />
+                        <Button Content="⚙️ Cài đặt" Tag="settings" Click="NavButton_Click" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="BtnWalletChip" Content="🪙 0 Coin" Tag="orders" Click="NavButton_Click" />
+                        <Button x:Name="BtnThemeToggle" Content="🌙" Click="BtnThemeToggle_Click" ToolTipService.ToolTip="Đổi giao diện Sáng/Tối" />
+                        <Button Content="Đăng xuất" Click="BtnLogout_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Multi-line Yellow System Announcement Banner with X close button -->
+            <Border x:Name="AnnouncementBanner" Grid.Row="1" Visibility="Collapsed" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="0,0,0,1" Padding="14,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TxtAnnouncement" Grid.Column="0" Foreground="#78350F" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="✕" Click="BtnCloseAnnouncement_Click" Background="Transparent" Foreground="#78350F" BorderThickness="0" Margin="10,0,0,0" />
+                </Grid>
+            </Border>
+
+            <!-- Main Content Area: Collapsible Left Drawer + Full-Width Content -->
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="SidebarColumn" Width="230" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Sidebar Menu -->
+                <Border x:Name="SidebarPanel" Grid.Column="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0" Padding="10">
+                    <ScrollViewer>
+                        <StackPanel Spacing="6">
+                            <TextBlock x:Name="TxtSidebarUser" Text="Xin chào!" FontWeight="Bold" FontSize="15" Margin="6,4,6,8" TextWrapping="Wrap" />
+                            <Button Content="💳 Đơn hàng &amp; Chuyển Coin" Tag="orders" Click="NavButton_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                            <Button Content="🎮 Trò chơi (Đỏ Đen &amp; Tiến Lên)" Tag="games" Click="NavButton_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                            <Button Content="👥 Hội nhóm cộng đồng" Tag="groups" Click="NavButton_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                            <Button Content="🚩 Fanpages &amp; Quảng cáo" Tag="fanpages" Click="NavButton_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                            <Button x:Name="BtnNavAdmin" Content="🛡️ Quản trị viên (Admin)" Tag="admin" Click="NavButton_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Visibility="Collapsed" />
+                            <MenuFlyoutSeparator />
+                            <Button Content="🔄 Kiểm tra cập nhật (.exe)" Click="BtnCheckUpdate_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                            <TextBlock x:Name="TxtUpdateStatus" FontSize="12" Opacity="0.75" TextWrapping="Wrap" Margin="6,4" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- Dynamic Full-Width Page Content -->
+                <ScrollViewer Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
+                    <StackPanel x:Name="ContentHost" Spacing="14" HorizontalAlignment="Stretch" />
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
