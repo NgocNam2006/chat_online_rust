@@ -9,4 +9,4 @@ Phiên bản **Chat Online** cho Android (`arm64-v8a` & `armeabi-v7a`), kết h�
   - `tienlen.rs`: Engine luật Tiến Lên Miền Nam & Bot AI native.
   - `security.rs`: Xác thực 2FA TOTP (RFC-6238) native.
   - `smtp.rs`: Gửi OTP qua Gmail SMTP (`lettre` + `rustls` + `webpki-roots`).
-  - `lib.rs` ↔ `RustCoreBridge.kt`: Cầu nối JNI tốc độ cao.
+  - `lib.rs` ↔ `RustCoreBridge.kt` (Android JNI) & `RustBridge.swift` (iOS C-ABI FFI): Cầu nối tốc độ cao cho cả Android (`.apk`) và iOS (`.ipa` — `ios/`, biên dịch qua `.github/workflows/ios.yml` trên `macos-latest`).

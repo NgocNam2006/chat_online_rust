@@ -2,19 +2,21 @@
 name = "chat_online_rust"
 version = "3.1.0"
 edition = "2021"
-description = "Chat Online Native Rust Core (JNI) for Android (com.chatonline.io)"
+description = "Chat Online Native Rust Core (Android JNI + iOS FFI) for com.chatonline.io"
 
 [lib]
 name = "chat_online_rust"
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-jni = "0.21"
 serde = { version = "1", features = ["derive"] }
 hmac = "0.12"
 sha1 = "0.10"
 data-encoding = "2"
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "rustls-tls", "webpki-roots", "hostname"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
 
 [profile.release]
 opt-level = "z"

@@ -1,0 +1,67 @@
+name: Build Chat Online Rust iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'ios/**'
+      - 'rust-core/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & iOS arm64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Build Rust Static Library (.a) for iOS arm64
+        working-directory: rust-core
+        env:
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+        run: |
+          cargo build --release --target aarch64-apple-ios
+          ls -lh target/aarch64-apple-ios/release/libchat_online_rust.a
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Inject Firebase API Key & Generate Xcode Project
+        working-directory: ios
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :FIREBASE_API_KEY $FIREBASE_API_KEY" Info.plist
+          xcodegen generate
+
+      - name: Build Unsigned iOS App & Package IPA
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project ChatOnlineRust.xcodeproj \
+            -scheme ChatOnlineRust \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR="$(pwd)/build/Release-iphoneos" \
+            build
+          mkdir -p build/Payload
+          cp -R build/Release-iphoneos/ChatOnlineRust.app build/Payload/
+          cd build && zip -r -y ../ChatOnlineRust.ipa Payload
+          ls -lh ../ChatOnlineRust.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatOnlineRust-ios-ipa
+          path: ios/ChatOnlineRust.ipa
