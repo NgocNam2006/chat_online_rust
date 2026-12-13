@@ -1,0 +1,996 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model & Architecture Notes
+    // ===============================================================
+    //
+    // Firebase Project: chat-online-rust-747
+    // Authentication Architecture:
+    //   Chat Online Rust uses custom Firestore-based user authentication
+    //   (hashed passwords stored in the `users` collection, no Firebase Auth UID,
+    //   so `request.auth` is null for standard client requests).
+    //
+    //   SECURITY NOTICE (PROTOTYPE):
+    //   Because clients do not authenticate via Firebase Auth, Firestore Security
+    //   Rules cannot cryptographically verify user identity, ownership, or admin
+    //   roles on the server. These rules enforce:
+    //     1. Default-deny at the database root (only known collections allowed)
+    //     2. Strict type, structure, and enum checks on both create and update
+    //     3. Resource exhaustion / DoS protection (string, list, and field-count limits)
+    //     4. Immutable identity field checks where applicable on update
+    //   Before production launch, migrate to Firebase Auth / Custom Tokens and
+    //   move sensitive mutations (wallets, OTP, admin actions, password resets)
+    //   behind Cloud Functions or a trusted backend.
+    //
+    // Collections & Subcollections:
+    //   - users/{userId}
+    //       Fields: username (string), passwordHash (string), displayName (string),
+    //       email (string), avatarUrl (string/dataURI), coverUrl (string/dataURI),
+    //       thoughtNote (string), bio (string), currentCity (string), hometown (string),
+    //       relationshipStatus (string), education (string), gender (string),
+    //       birthday (string), socialLinks (list), friendIds (list), followerIds (list),
+    //       boostedFollowers (number), blockedIds (list), bookmarkedPostIds (list),
+    //       role (string: USER|ADMIN|GUEST|MODERATOR), isBanned (bool),
+    //       isChatBanned (bool), lastActive (number/ts), createdAt (number/ts)
+    //       Subcollections:
+    //         - notifications/{notifId}
+    //         - friend_requests/{requestId}
+    //   - friend_requests/{requestId}
+    //       Fields: fromUserId, fromUserName, fromUserAvatar, toUserId, status, timestamp
+    //   - user_social_meta/{userId}
+    //       Fields: isVerified (bool), isProfileLocked (bool), isProfessionalMode (bool),
+    //       professionalCategory (string)
+    //   - user_security_meta/{userId}
+    //       Fields: userId, email, emailVerified, twoFactorEnabled, authenticatorEnabled,
+    //       savedLoginEnabled, lastPasswordChangeAt, updatedAt
+    //   - user_login_sessions/{sessionId}
+    //       Fields: userId, deviceName, ipAddress, isActive, loginAt, revokedAt
+    //   - user_email_logs/{logId}
+    //       Fields: userId, email, subject, purpose, status, sentAt
+    //   - user_wallets/{userId}
+    //       Fields: userId, balanceVnd, debtVnd, debtDueAt, debtMonthsTotal,
+    //       debtMonthsRemaining, debtMonthlyDueVnd, debtInterestRatePercent,
+    //       badDebtFlag, updatedAt
+    //   - wallet_transactions/{txId}
+    //       Fields: userId, type, amountVnd, balanceAfterVnd, debtAfterVnd,
+    //       title, note, actorName, timestamp
+    //   - wallet_orders/{orderId}
+    //       Fields: userId, userName, orderType, targetId, targetName,
+    //       serviceDetail, quantity, amountVnd, paymentMode, status, timestamp
+    //   - vouchers/{voucherCode}
+    //       Fields: code, type, value, maxUses, usedByUserIds (list),
+    //       isActive (bool), description, createdBy, createdAt
+    //   - social_posts/{postId}
+    //       Fields: authorId, authorName, authorAvatar, content, imageUrl,
+    //       likedBy (list), boostedLikes (number), commentCount (number),
+    //       shareCount (number), timestamp (number/ts)
+    //       Subcollections:
+    //         - comments/{commentId}
+    //   - post_extras/{postId}
+    //       Fields: extra metadata map for posts
+    //   - stories/{storyId}
+    //       Fields: authorId, authorName, authorAvatar, textContent, imageUrl,
+    //       bgColorHex, viewerIds (list), createdAt, expiresAt
+    //   - reels_videos/{reelId}
+    //       Fields: authorId, authorName, authorAvatar, caption, videoUrl,
+    //       likedBy (list), viewCount (number), createdAt, timestamp
+    //       Subcollections:
+    //         - comments/{commentId}
+    //   - community_groups/{groupId}
+    //       Fields: name, description, coverEmoji, creatorId, creatorName,
+    //       memberIds (list), createdAt
+    //   - community_group_posts/{postId}
+    //       Fields: id, groupId, groupName, authorId, authorName, authorAvatar,
+    //       content, imageUrl, likedBy (list), commentCount (number), timestamp, createdAt
+    //       Subcollections:
+    //         - comments/{commentId}
+    //   - community_group_join_requests/{requestId}
+    //       Fields: id, groupId, userId, userName, userAvatar, status, timestamp
+    //   - global_chat/{messageId}
+    //       Fields: senderId, senderName, senderAvatar, senderRole, content,
+    //       imageUrl, reactions (map), pollQuestion, pollOptions (list),
+    //       timestamp, isPinned
+    //   - private_chats/{roomId}
+    //       Subcollections:
+    //         - messages/{messageId}
+    //   - group_chats/{groupId}
+    //       Fields: name, avatarEmoji, creatorId, memberIds (list),
+    //       lastMessage, lastTimestamp
+    //       Subcollections:
+    //         - messages/{messageId}
+    //   - fanpages/{pageId}
+    //       Fields: name, category, bio, avatarUrl, coverUrl, creatorId, creatorName,
+    //       followerIds (list), boostedFollowers (number), isVerified (bool), createdAt
+    //   - fanpage_posts/{postId}
+    //       Fields: pageId, pageName, pageAvatar, authorId, content, imageUrl,
+    //       extraImages (list), likedBy (list), boostedLikes (number),
+    //       commentCount (number), shareCount (number), timestamp
+    //       Subcollections:
+    //         - comments/{commentId}
+    //   - fanpage_ads/{adId}
+    //       Fields: pageId, pageName, pageAvatar, creatorId, headline, bodyText,
+    //       ctaLabel, budgetVnd, status, impressions, clicks, createdAt
+    //   - content_reports/{reportId}
+    //       Fields: reporterId, targetId, targetType, reason, status, createdAt, timestamp
+    //   - verification_requests/{requestId}
+    //       Fields: userId, targetId, targetType, status, note, timestamp, createdAt
+    //   - buff_requests/{requestId}
+    //       Fields: userId, targetId, targetScope, metric, quantity, status, timestamp
+    //   - email_otp_codes/{otpId}
+    //       Fields: email, purpose, otpHash, expiresAt, used, createdAt, verifiedAt
+    //   - system/{docId} & system_config/{docId}
+    //       Fields: announcement, maintenanceEnabled, maintenanceMessage,
+    //       guestLoginEnabled, adminZaloPhone
+    //   - doden_rounds/{roundId}
+    //       Fields: roundId, d1, d2, d3, total, isTai, settled, totalTaiVnd,
+    //       totalXiuVnd, taiBetsCount, xiuBetsCount, timestamp
+    //   - doden_announcements/{announcementId}
+    //       Fields: type, userId, userName, side, amountVnd, roundId, message, timestamp
+    //   - doden_chat/{messageId}
+    //       Fields: senderId, senderName, senderAvatar, content, timestamp
+    //   - tienlen_rooms/{roomId}
+    //       Fields: roomCode, roomName, hostId, hostName, maxPlayers, botCount,
+    //       betAmountVnd, status, players (list), finishOrderIds (list),
+    //       currentTurnIndex, lastPlayedByIndex, tableCards (list), tableLabel,
+    //       winnerId, winnerName, potVnd, distributablePotVnd, createdAt, updatedAt
+    //       Subcollections:
+    //         - chat/{messageId}
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Standard Firebase Auth helpers (available for future Auth migration)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Structural & type validation helpers
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function hasReasonableFieldCount(data, maxKeys) {
+      return data.keys().size() > 0 && data.keys().size() <= maxKeys;
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        (email == '' || email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$'));
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 4096 &&
+        (url == '' || url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptMediaString(data, field) {
+      // Allows emojis, URLs, or compressed JPEG base64 data URIs while staying under 1 MiB
+      return !(field in data) || data[field] == null ||
+        (data[field] is string && data[field].size() <= 800000);
+    }
+
+    function isOptNumber(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number;
+    }
+
+    function isOptNonNegNumber(data, field) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is number && data[field] >= 0);
+    }
+
+    function isOptBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isOptList(data, field, maxSize) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptMap(data, field, maxKeys) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is map && data[field].keys().size() <= maxKeys);
+    }
+
+    function isOptTimestampOrNumber(data, field) {
+      return !(field in data) || data[field] == null ||
+        data[field] is number || data[field] is timestamp;
+    }
+
+    function immutableIfPresent(field) {
+      return !(field in resource.data) || !(field in request.resource.data) ||
+        request.resource.data[field] == resource.data[field];
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasReasonableFieldCount(data, 45) &&
+        isOptString(data, 'username', 64) &&
+        isOptString(data, 'passwordHash', 256) &&
+        isOptString(data, 'displayName', 100) &&
+        (!( 'email' in data ) || data.email == null || isValidEmail(data.email)) &&
+        isOptMediaString(data, 'avatarUrl') &&
+        isOptMediaString(data, 'coverUrl') &&
+        isOptString(data, 'thoughtNote', 500) &&
+        isOptString(data, 'bio', 1000) &&
+        isOptString(data, 'currentCity', 120) &&
+        isOptString(data, 'hometown', 120) &&
+        isOptString(data, 'relationshipStatus', 80) &&
+        isOptString(data, 'education', 200) &&
+        isOptString(data, 'gender', 50) &&
+        isOptString(data, 'birthday', 40) &&
+        isOptList(data, 'socialLinks', 20) &&
+        isOptList(data, 'friendIds', 5000) &&
+        isOptList(data, 'followerIds', 10000) &&
+        isOptList(data, 'blockedIds', 2000) &&
+        isOptList(data, 'bookmarkedPostIds', 2000) &&
+        isOptNonNegNumber(data, 'boostedFollowers') &&
+        (!('role' in data) || data.role == null || data.role in ['USER', 'ADMIN', 'GUEST', 'MODERATOR', 'user', 'admin', 'guest']) &&
+        isOptBool(data, 'isBanned') &&
+        isOptBool(data, 'isChatBanned') &&
+        isOptTimestampOrNumber(data, 'lastActive') &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidNotification(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'type', 64) &&
+        isOptString(data, 'actorId', 128) &&
+        isOptString(data, 'actorName', 100) &&
+        isOptMediaString(data, 'actorAvatar') &&
+        isOptString(data, 'targetId', 128) &&
+        isOptString(data, 'previewText', 500) &&
+        isOptBool(data, 'isRead') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidFriendRequest(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'fromUserId', 128) &&
+        isOptString(data, 'fromUserName', 100) &&
+        isOptMediaString(data, 'fromUserAvatar') &&
+        isOptString(data, 'toUserId', 128) &&
+        isOptString(data, 'status', 32) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidUserSocialMeta(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptBool(data, 'isVerified') &&
+        isOptBool(data, 'isProfileLocked') &&
+        isOptBool(data, 'isProfessionalMode') &&
+        isOptString(data, 'professionalCategory', 120);
+    }
+
+    function isValidUserSecurityMeta(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'userId', 128) &&
+        (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+        isOptBool(data, 'emailVerified') &&
+        isOptBool(data, 'twoFactorEnabled') &&
+        isOptBool(data, 'authenticatorEnabled') &&
+        isOptBool(data, 'savedLoginEnabled') &&
+        isOptTimestampOrNumber(data, 'lastPasswordChangeAt') &&
+        isOptTimestampOrNumber(data, 'updatedAt');
+    }
+
+    function isValidLoginSession(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'deviceName', 200) &&
+        isOptString(data, 'ipAddress', 64) &&
+        isOptBool(data, 'isActive') &&
+        isOptTimestampOrNumber(data, 'loginAt') &&
+        isOptTimestampOrNumber(data, 'revokedAt');
+    }
+
+    function isValidEmailLog(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'userId', 128) &&
+        (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+        isOptString(data, 'subject', 200) &&
+        isOptString(data, 'purpose', 64) &&
+        isOptString(data, 'status', 64) &&
+        isOptTimestampOrNumber(data, 'sentAt');
+    }
+
+    function isValidWallet(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'userId', 128) &&
+        isOptNonNegNumber(data, 'balanceVnd') &&
+        isOptNonNegNumber(data, 'debtVnd') &&
+        isOptTimestampOrNumber(data, 'debtDueAt') &&
+        isOptNonNegNumber(data, 'debtMonthsTotal') &&
+        isOptNonNegNumber(data, 'debtMonthsRemaining') &&
+        isOptNonNegNumber(data, 'debtMonthlyDueVnd') &&
+        isOptNonNegNumber(data, 'debtInterestRatePercent') &&
+        isOptBool(data, 'badDebtFlag') &&
+        isOptTimestampOrNumber(data, 'updatedAt');
+    }
+
+    function isValidWalletTransaction(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'type', 64) &&
+        isOptNonNegNumber(data, 'amountVnd') &&
+        isOptNonNegNumber(data, 'balanceAfterVnd') &&
+        isOptNonNegNumber(data, 'debtAfterVnd') &&
+        isOptString(data, 'title', 300) &&
+        isOptString(data, 'note', 1000) &&
+        isOptString(data, 'actorName', 100) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidWalletOrder(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'userName', 100) &&
+        isOptString(data, 'orderType', 64) &&
+        isOptString(data, 'targetId', 128) &&
+        isOptString(data, 'targetName', 200) &&
+        isOptString(data, 'serviceDetail', 300) &&
+        isOptNonNegNumber(data, 'quantity') &&
+        isOptNonNegNumber(data, 'amountVnd') &&
+        isOptString(data, 'paymentMode', 64) &&
+        isOptString(data, 'status', 64) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidVoucher(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'code', 64) &&
+        isOptString(data, 'type', 64) &&
+        isOptNonNegNumber(data, 'value') &&
+        isOptNonNegNumber(data, 'maxUses') &&
+        isOptList(data, 'usedByUserIds', 10000) &&
+        isOptBool(data, 'isActive') &&
+        isOptString(data, 'description', 500) &&
+        isOptString(data, 'createdBy', 100) &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidSocialPost(data) {
+      return hasReasonableFieldCount(data, 30) &&
+        isOptString(data, 'authorId', 128) &&
+        isOptString(data, 'authorName', 100) &&
+        isOptMediaString(data, 'authorAvatar') &&
+        isOptString(data, 'content', 10000) &&
+        isOptMediaString(data, 'imageUrl') &&
+        isOptList(data, 'likedBy', 10000) &&
+        isOptNonNegNumber(data, 'boostedLikes') &&
+        isOptNonNegNumber(data, 'commentCount') &&
+        isOptNonNegNumber(data, 'shareCount') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidComment(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'postId', 128) &&
+        isOptString(data, 'authorId', 128) &&
+        isOptString(data, 'authorName', 100) &&
+        isOptMediaString(data, 'authorAvatar') &&
+        isOptString(data, 'content', 5000) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidPostExtra(data) {
+      return hasReasonableFieldCount(data, 30);
+    }
+
+    function isValidStory(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'authorId', 128) &&
+        isOptString(data, 'authorName', 100) &&
+        isOptMediaString(data, 'authorAvatar') &&
+        isOptString(data, 'textContent', 2000) &&
+        isOptMediaString(data, 'imageUrl') &&
+        isOptNumber(data, 'bgColorHex') &&
+        isOptList(data, 'viewerIds', 10000) &&
+        isOptTimestampOrNumber(data, 'createdAt') &&
+        isOptTimestampOrNumber(data, 'expiresAt');
+    }
+
+    function isValidReel(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'authorId', 128) &&
+        isOptString(data, 'authorName', 100) &&
+        isOptMediaString(data, 'authorAvatar') &&
+        isOptString(data, 'caption', 2000) &&
+        isOptMediaString(data, 'videoUrl') &&
+        isOptList(data, 'likedBy', 10000) &&
+        isOptNonNegNumber(data, 'viewCount') &&
+        isOptTimestampOrNumber(data, 'createdAt') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidCommunityGroup(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'name', 150) &&
+        isOptString(data, 'description', 2000) &&
+        isOptString(data, 'coverEmoji', 32) &&
+        isOptString(data, 'creatorId', 128) &&
+        isOptString(data, 'creatorName', 100) &&
+        isOptList(data, 'memberIds', 10000) &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidCommunityGroupPost(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'id', 128) &&
+        isOptString(data, 'groupId', 128) &&
+        isOptString(data, 'groupName', 150) &&
+        isOptString(data, 'authorId', 128) &&
+        isOptString(data, 'authorName', 100) &&
+        isOptMediaString(data, 'authorAvatar') &&
+        isOptString(data, 'content', 10000) &&
+        isOptMediaString(data, 'imageUrl') &&
+        isOptList(data, 'likedBy', 10000) &&
+        isOptNonNegNumber(data, 'commentCount') &&
+        isOptTimestampOrNumber(data, 'timestamp') &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidGroupJoinRequest(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'id', 256) &&
+        isOptString(data, 'groupId', 128) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'userName', 100) &&
+        isOptMediaString(data, 'userAvatar') &&
+        (!('status' in data) || data.status == null || data.status in ['PENDING', 'APPROVED', 'REJECTED']) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidChatMessage(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'groupId', 128) &&
+        isOptString(data, 'senderId', 128) &&
+        isOptString(data, 'senderName', 100) &&
+        isOptMediaString(data, 'senderAvatar') &&
+        isOptString(data, 'senderRole', 32) &&
+        isOptString(data, 'receiverId', 128) &&
+        isOptString(data, 'content', 5000) &&
+        isOptMediaString(data, 'imageUrl') &&
+        isOptMap(data, 'reactions', 100) &&
+        isOptString(data, 'pollQuestion', 500) &&
+        isOptList(data, 'pollOptions', 20) &&
+        isOptBool(data, 'isPinned') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidPrivateChat(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptList(data, 'participants', 10) &&
+        isOptString(data, 'lastMessage', 1000) &&
+        isOptTimestampOrNumber(data, 'lastTimestamp') &&
+        isOptTimestampOrNumber(data, 'updatedAt');
+    }
+
+    function isValidGroupChat(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'name', 150) &&
+        isOptString(data, 'avatarEmoji', 32) &&
+        isOptString(data, 'creatorId', 128) &&
+        isOptList(data, 'memberIds', 1000) &&
+        isOptString(data, 'lastMessage', 1000) &&
+        isOptTimestampOrNumber(data, 'lastTimestamp');
+    }
+
+    function isValidFanpage(data) {
+      return hasReasonableFieldCount(data, 30) &&
+        isOptString(data, 'name', 150) &&
+        isOptString(data, 'category', 100) &&
+        isOptString(data, 'bio', 2000) &&
+        isOptMediaString(data, 'avatarUrl') &&
+        isOptMediaString(data, 'coverUrl') &&
+        isOptString(data, 'creatorId', 128) &&
+        isOptString(data, 'creatorName', 100) &&
+        isOptList(data, 'followerIds', 10000) &&
+        isOptNonNegNumber(data, 'boostedFollowers') &&
+        isOptBool(data, 'isVerified') &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidFanpagePost(data) {
+      return hasReasonableFieldCount(data, 30) &&
+        isOptString(data, 'pageId', 128) &&
+        isOptString(data, 'pageName', 150) &&
+        isOptMediaString(data, 'pageAvatar') &&
+        isOptString(data, 'authorId', 128) &&
+        isOptString(data, 'content', 10000) &&
+        isOptMediaString(data, 'imageUrl') &&
+        isOptList(data, 'extraImages', 20) &&
+        isOptList(data, 'likedBy', 10000) &&
+        isOptNonNegNumber(data, 'boostedLikes') &&
+        isOptNonNegNumber(data, 'commentCount') &&
+        isOptNonNegNumber(data, 'shareCount') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidFanpageAd(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'pageId', 128) &&
+        isOptString(data, 'pageName', 150) &&
+        isOptMediaString(data, 'pageAvatar') &&
+        isOptString(data, 'creatorId', 128) &&
+        isOptString(data, 'headline', 200) &&
+        isOptString(data, 'bodyText', 3000) &&
+        isOptString(data, 'ctaLabel', 80) &&
+        isOptNonNegNumber(data, 'budgetVnd') &&
+        (!('status' in data) || data.status == null || data.status in ['ACTIVE', 'PAUSED', 'COMPLETED', 'REJECTED']) &&
+        isOptNonNegNumber(data, 'impressions') &&
+        isOptNonNegNumber(data, 'clicks') &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidContentReport(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'reporterId', 128) &&
+        isOptString(data, 'targetId', 128) &&
+        isOptString(data, 'targetType', 64) &&
+        isOptString(data, 'reason', 2000) &&
+        isOptString(data, 'status', 64) &&
+        isOptTimestampOrNumber(data, 'createdAt') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidVerificationRequest(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'targetId', 128) &&
+        isOptString(data, 'targetType', 64) &&
+        isOptString(data, 'status', 64) &&
+        isOptString(data, 'note', 1000) &&
+        isOptTimestampOrNumber(data, 'createdAt') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidBuffRequest(data) {
+      return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'targetId', 128) &&
+        isOptString(data, 'targetScope', 64) &&
+        isOptString(data, 'metric', 64) &&
+        isOptNonNegNumber(data, 'quantity') &&
+        isOptString(data, 'status', 64) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidEmailOtp(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+        isOptString(data, 'purpose', 64) &&
+        isOptString(data, 'otpHash', 256) &&
+        isOptTimestampOrNumber(data, 'expiresAt') &&
+        isOptBool(data, 'used') &&
+        isOptTimestampOrNumber(data, 'createdAt') &&
+        isOptTimestampOrNumber(data, 'verifiedAt');
+    }
+
+    function isValidSystemConfig(data) {
+      return hasReasonableFieldCount(data, 30) &&
+        isOptString(data, 'announcement', 2000) &&
+        isOptBool(data, 'maintenanceEnabled') &&
+        isOptString(data, 'maintenanceMessage', 1000) &&
+        isOptBool(data, 'guestLoginEnabled') &&
+        isOptString(data, 'adminZaloPhone', 64);
+    }
+
+    function isValidDoDenRound(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptNumber(data, 'roundId') &&
+        (!('d1' in data) || data.d1 == null || (data.d1 is number && data.d1 >= 1 && data.d1 <= 6)) &&
+        (!('d2' in data) || data.d2 == null || (data.d2 is number && data.d2 >= 1 && data.d2 <= 6)) &&
+        (!('d3' in data) || data.d3 == null || (data.d3 is number && data.d3 >= 1 && data.d3 <= 6)) &&
+        (!('total' in data) || data.total == null || (data.total is number && data.total >= 3 && data.total <= 18)) &&
+        isOptBool(data, 'isTai') &&
+        isOptBool(data, 'settled') &&
+        isOptNonNegNumber(data, 'totalTaiVnd') &&
+        isOptNonNegNumber(data, 'totalXiuVnd') &&
+        isOptNonNegNumber(data, 'taiBetsCount') &&
+        isOptNonNegNumber(data, 'xiuBetsCount') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidDoDenAnnouncement(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'type', 64) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'userName', 100) &&
+        isOptString(data, 'side', 16) &&
+        isOptNonNegNumber(data, 'amountVnd') &&
+        isOptNumber(data, 'roundId') &&
+        isOptString(data, 'message', 1000) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidTienLenRoom(data) {
+      return hasReasonableFieldCount(data, 30) &&
+        isOptString(data, 'roomCode', 32) &&
+        isOptString(data, 'roomName', 150) &&
+        isOptString(data, 'hostId', 128) &&
+        isOptString(data, 'hostName', 100) &&
+        (!('maxPlayers' in data) || data.maxPlayers == null || (data.maxPlayers is number && data.maxPlayers >= 2 && data.maxPlayers <= 4)) &&
+        (!('botCount' in data) || data.botCount == null || (data.botCount is number && data.botCount >= 0 && data.botCount <= 3)) &&
+        isOptNonNegNumber(data, 'betAmountVnd') &&
+        (!('status' in data) || data.status == null || data.status in ['WAITING', 'PLAYING', 'FINISHED']) &&
+        isOptList(data, 'players', 10) &&
+        isOptList(data, 'finishOrderIds', 10) &&
+        isOptNumber(data, 'currentTurnIndex') &&
+        isOptNumber(data, 'lastPlayedByIndex') &&
+        isOptList(data, 'tableCards', 52) &&
+        isOptString(data, 'tableLabel', 300) &&
+        isOptString(data, 'winnerId', 128) &&
+        isOptString(data, 'winnerName', 100) &&
+        isOptNonNegNumber(data, 'potVnd') &&
+        isOptNonNegNumber(data, 'distributablePotVnd') &&
+        isOptTimestampOrNumber(data, 'createdAt') &&
+        isOptTimestampOrNumber(data, 'updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules (Custom Firestore Auth - Structural Validation)
+    // ===============================================================
+
+    // Users & user subcollections
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if isValidUser(request.resource.data);
+      allow update: if isValidUser(request.resource.data) && immutableIfPresent('createdAt');
+      allow delete: if true;
+
+      match /notifications/{notifId} {
+        allow read: if true;
+        allow create: if isValidNotification(request.resource.data);
+        allow update: if isValidNotification(request.resource.data);
+        allow delete: if true;
+      }
+
+      match /friend_requests/{requestId} {
+        allow read: if true;
+        allow create: if isValidFriendRequest(request.resource.data);
+        allow update: if isValidFriendRequest(request.resource.data);
+        allow delete: if true;
+      }
+    }
+
+    // Top-level friend requests (used by web/Android client)
+    match /friend_requests/{requestId} {
+      allow read: if true;
+      allow create: if isValidFriendRequest(request.resource.data);
+      allow update: if isValidFriendRequest(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /user_social_meta/{userId} {
+      allow read: if true;
+      allow create: if isValidUserSocialMeta(request.resource.data);
+      allow update: if isValidUserSocialMeta(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /user_security_meta/{userId} {
+      allow read: if true;
+      allow create: if isValidUserSecurityMeta(request.resource.data);
+      allow update: if isValidUserSecurityMeta(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /user_login_sessions/{sessionId} {
+      allow read: if true;
+      allow create: if isValidLoginSession(request.resource.data);
+      allow update: if isValidLoginSession(request.resource.data) && immutableIfPresent('userId');
+      allow delete: if true;
+    }
+
+    match /user_email_logs/{logId} {
+      allow read: if true;
+      allow create: if isValidEmailLog(request.resource.data);
+      allow update: if isValidEmailLog(request.resource.data) && immutableIfPresent('userId');
+      allow delete: if true;
+    }
+
+    // Wallets, transactions, orders, vouchers
+    match /user_wallets/{userId} {
+      allow read: if true;
+      allow create: if isValidWallet(request.resource.data);
+      allow update: if isValidWallet(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /wallet_transactions/{txId} {
+      allow read: if true;
+      allow create: if isValidWalletTransaction(request.resource.data);
+      allow update: if isValidWalletTransaction(request.resource.data) && immutableIfPresent('userId');
+      allow delete: if true;
+    }
+
+    match /wallet_orders/{orderId} {
+      allow read: if true;
+      allow create: if isValidWalletOrder(request.resource.data);
+      allow update: if isValidWalletOrder(request.resource.data) && immutableIfPresent('userId');
+      allow delete: if true;
+    }
+
+    match /vouchers/{voucherCode} {
+      allow read: if true;
+      allow create: if isValidVoucher(request.resource.data);
+      allow update: if isValidVoucher(request.resource.data);
+      allow delete: if true;
+    }
+
+    // Social posts, extras, stories, reels
+    match /social_posts/{postId} {
+      allow read: if true;
+      allow create: if isValidSocialPost(request.resource.data);
+      allow update: if isValidSocialPost(request.resource.data) && immutableIfPresent('authorId');
+      allow delete: if true;
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isValidComment(request.resource.data);
+        allow update: if isValidComment(request.resource.data) && immutableIfPresent('authorId');
+        allow delete: if true;
+      }
+    }
+
+    match /post_extras/{postId} {
+      allow read: if true;
+      allow create: if isValidPostExtra(request.resource.data);
+      allow update: if isValidPostExtra(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /stories/{storyId} {
+      allow read: if true;
+      allow create: if isValidStory(request.resource.data);
+      allow update: if isValidStory(request.resource.data) && immutableIfPresent('authorId');
+      allow delete: if true;
+    }
+
+    match /reels_videos/{reelId} {
+      allow read: if true;
+      allow create: if isValidReel(request.resource.data);
+      allow update: if isValidReel(request.resource.data) && immutableIfPresent('authorId');
+      allow delete: if true;
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isValidComment(request.resource.data);
+        allow update: if isValidComment(request.resource.data) && immutableIfPresent('authorId');
+        allow delete: if true;
+      }
+    }
+
+    // Community groups, posts, join requests
+    match /community_groups/{groupId} {
+      allow read: if true;
+      allow create: if isValidCommunityGroup(request.resource.data);
+      allow update: if isValidCommunityGroup(request.resource.data) && immutableIfPresent('createdAt');
+      allow delete: if true;
+    }
+
+    match /community_group_posts/{postId} {
+      allow read: if true;
+      allow create: if isValidCommunityGroupPost(request.resource.data);
+      allow update: if isValidCommunityGroupPost(request.resource.data) && immutableIfPresent('authorId');
+      allow delete: if true;
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isValidComment(request.resource.data);
+        allow update: if isValidComment(request.resource.data) && immutableIfPresent('authorId');
+        allow delete: if true;
+      }
+    }
+
+    match /community_group_join_requests/{requestId} {
+      allow read: if true;
+      allow create: if isValidGroupJoinRequest(request.resource.data);
+      allow update: if isValidGroupJoinRequest(request.resource.data) && immutableIfPresent('userId');
+      allow delete: if true;
+    }
+
+    // Chats (global, private, group)
+    match /global_chat/{messageId} {
+      allow read: if true;
+      allow create: if isValidChatMessage(request.resource.data);
+      allow update: if isValidChatMessage(request.resource.data) && immutableIfPresent('senderId');
+      allow delete: if true;
+    }
+
+    match /private_chats/{roomId} {
+      allow read: if true;
+      allow create: if isValidPrivateChat(request.resource.data);
+      allow update: if isValidPrivateChat(request.resource.data);
+      allow delete: if true;
+
+      match /messages/{messageId} {
+        allow read: if true;
+        allow create: if isValidChatMessage(request.resource.data);
+        allow update: if isValidChatMessage(request.resource.data) && immutableIfPresent('senderId');
+        allow delete: if true;
+      }
+    }
+
+    match /group_chats/{groupId} {
+      allow read: if true;
+      allow create: if isValidGroupChat(request.resource.data);
+      allow update: if isValidGroupChat(request.resource.data);
+      allow delete: if true;
+
+      match /messages/{messageId} {
+        allow read: if true;
+        allow create: if isValidChatMessage(request.resource.data);
+        allow update: if isValidChatMessage(request.resource.data) && immutableIfPresent('senderId');
+        allow delete: if true;
+      }
+    }
+
+    // Fanpages, posts, ads
+    match /fanpages/{pageId} {
+      allow read: if true;
+      allow create: if isValidFanpage(request.resource.data);
+      allow update: if isValidFanpage(request.resource.data) && immutableIfPresent('createdAt');
+      allow delete: if true;
+    }
+
+    match /fanpage_posts/{postId} {
+      allow read: if true;
+      allow create: if isValidFanpagePost(request.resource.data);
+      allow update: if isValidFanpagePost(request.resource.data) && immutableIfPresent('authorId');
+      allow delete: if true;
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isValidComment(request.resource.data);
+        allow update: if isValidComment(request.resource.data) && immutableIfPresent('authorId');
+        allow delete: if true;
+      }
+    }
+
+    match /fanpage_ads/{adId} {
+      allow read: if true;
+      allow create: if isValidFanpageAd(request.resource.data);
+      allow update: if isValidFanpageAd(request.resource.data) && immutableIfPresent('pageId');
+      allow delete: if true;
+    }
+
+    // Moderation, verification, buff requests, OTP, system config
+    match /content_reports/{reportId} {
+      allow read: if true;
+      allow create: if isValidContentReport(request.resource.data);
+      allow update: if isValidContentReport(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /verification_requests/{requestId} {
+      allow read: if true;
+      allow create: if isValidVerificationRequest(request.resource.data);
+      allow update: if isValidVerificationRequest(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /buff_requests/{requestId} {
+      allow read: if true;
+      allow create: if isValidBuffRequest(request.resource.data);
+      allow update: if isValidBuffRequest(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /email_otp_codes/{otpId} {
+      allow read: if true;
+      allow create: if isValidEmailOtp(request.resource.data);
+      allow update: if isValidEmailOtp(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /system/{docId} {
+      allow read: if true;
+      allow create: if isValidSystemConfig(request.resource.data);
+      allow update: if isValidSystemConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /system_config/{docId} {
+      allow read: if true;
+      allow create: if isValidSystemConfig(request.resource.data);
+      allow update: if isValidSystemConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Games: Do Den (Tai Xiu) & Tien Len
+    match /doden_rounds/{roundId} {
+      allow read: if true;
+      allow create: if isValidDoDenRound(request.resource.data);
+      allow update: if isValidDoDenRound(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /doden_announcements/{announcementId} {
+      allow read: if true;
+      allow create: if isValidDoDenAnnouncement(request.resource.data);
+      allow update: if isValidDoDenAnnouncement(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /doden_chat/{messageId} {
+      allow read: if true;
+      allow create: if isValidChatMessage(request.resource.data);
+      allow update: if isValidChatMessage(request.resource.data) && immutableIfPresent('senderId');
+      allow delete: if true;
+    }
+
+    match /tienlen_rooms/{roomId} {
+      allow read: if true;
+      allow create: if isValidTienLenRoom(request.resource.data);
+      allow update: if isValidTienLenRoom(request.resource.data) && immutableIfPresent('createdAt');
+      allow delete: if true;
+
+      match /chat/{messageId} {
+        allow read: if true;
+        allow create: if isValidChatMessage(request.resource.data);
+        allow update: if isValidChatMessage(request.resource.data) && immutableIfPresent('senderId');
+        allow delete: if true;
+      }
+    }
+
+    // ===============================================================
+    // Default Deny — Block all unlisted collections and paths
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
