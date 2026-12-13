@@ -43,6 +43,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Android Debug APK
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
         run: |
           if [ ! -f "gradlew" ]; then
             gradle wrapper --gradle-version 8.5

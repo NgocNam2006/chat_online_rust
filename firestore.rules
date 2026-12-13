@@ -33,7 +33,8 @@ service cloud.firestore {
     //       birthday (string), socialLinks (list), friendIds (list), followerIds (list),
     //       boostedFollowers (number), blockedIds (list), bookmarkedPostIds (list),
     //       role (string: USER|ADMIN|GUEST|MODERATOR), isBanned (bool),
-    //       isChatBanned (bool), lastActive (number/ts), createdAt (number/ts)
+    //       isChatBanned (bool), emailVerified (bool), banReason (string),
+    //       lastActive (number/ts), createdAt (number/ts)
     //       Subcollections:
     //         - notifications/{notifId}
     //         - friend_requests/{requestId}
@@ -42,13 +43,13 @@ service cloud.firestore {
     //   - user_social_meta/{userId}
     //       Fields: isVerified (bool), isProfileLocked (bool), isProfessionalMode (bool),
     //       professionalCategory (string)
-    //   - user_security_meta/{userId}
+    //   - user_security_meta/{userId} & user_security/{userId}
     //       Fields: userId, email, emailVerified, twoFactorEnabled, authenticatorEnabled,
     //       savedLoginEnabled, lastPasswordChangeAt, updatedAt
     //   - user_login_sessions/{sessionId}
     //       Fields: userId, deviceName, ipAddress, isActive, loginAt, revokedAt
     //   - user_email_logs/{logId}
-    //       Fields: userId, email, subject, purpose, status, sentAt
+    //       Fields: id, userId, email, toEmail, subject, purpose, status, sentAt
     //   - user_wallets/{userId}
     //       Fields: userId, balanceVnd, debtVnd, debtDueAt, debtMonthsTotal,
     //       debtMonthsRemaining, debtMonthlyDueVnd, debtInterestRatePercent,
@@ -68,19 +69,28 @@ service cloud.firestore {
     //       shareCount (number), timestamp (number/ts)
     //       Subcollections:
     //         - comments/{commentId}
+    //   - post_comments_v2/{commentId}
+    //       Fields: id, postId, parentCommentId, replyToName, authorId, authorName,
+    //       authorAvatar, content, imageUrl, sticker, likedBy (list), timestamp
     //   - post_extras/{postId}
     //       Fields: extra metadata map for posts
+    //   - feed_polls/{pollId}
+    //       Fields: postId, question, pollOptions (list), createdAt
     //   - stories/{storyId}
     //       Fields: authorId, authorName, authorAvatar, textContent, imageUrl,
     //       bgColorHex, viewerIds (list), createdAt, expiresAt
+    //   - story_highlights/{highlightId}
+    //       Fields: id, userId, title, textContent, imageUrl, bgColorHex, createdAt
     //   - reels_videos/{reelId}
-    //       Fields: authorId, authorName, authorAvatar, caption, videoUrl,
-    //       likedBy (list), viewCount (number), createdAt, timestamp
+    //       Fields: id, authorId, authorName, authorAvatar, caption, videoUrl,
+    //       likedBy (list), viewCount (number), commentCount (number), createdAt, timestamp
     //       Subcollections:
     //         - comments/{commentId}
     //   - community_groups/{groupId}
-    //       Fields: name, description, coverEmoji, creatorId, creatorName,
+    //       Fields: name, description, privacy, coverEmoji, creatorId, creatorName,
     //       memberIds (list), createdAt
+    //   - community_group_meta/{groupId}
+    //       Fields: groupId, adminIds (list), pinnedPostId
     //   - community_group_posts/{postId}
     //       Fields: id, groupId, groupName, authorId, authorName, authorAvatar,
     //       content, imageUrl, likedBy (list), commentCount (number), timestamp, createdAt
@@ -88,18 +98,39 @@ service cloud.firestore {
     //         - comments/{commentId}
     //   - community_group_join_requests/{requestId}
     //       Fields: id, groupId, userId, userName, userAvatar, status, timestamp
-    //   - global_chat/{messageId}
-    //       Fields: senderId, senderName, senderAvatar, senderRole, content,
+    //   - global_chat/{messageId} & public_messages/{msgId}
+    //       Fields: id, senderId, senderName, senderAvatar, senderRole, content,
     //       imageUrl, reactions (map), pollQuestion, pollOptions (list),
-    //       timestamp, isPinned
+    //       timestamp, isPinned, isRecalled, seenBy (list),
+    //       replyMessageId, replySenderName, replyPreviewText
     //   - private_chats/{roomId}
     //       Subcollections:
     //         - messages/{messageId}
+    //   - private_read_receipts/{receiptId}
+    //       Fields: dynamic seen_<userId> (string), seenAt_<userId> (number)
     //   - group_chats/{groupId}
     //       Fields: name, avatarEmoji, creatorId, memberIds (list),
     //       lastMessage, lastTimestamp
     //       Subcollections:
     //         - messages/{messageId}
+    //   - edited_messages/{msgId}
+    //       Fields: messageId, newContent, editedAt
+    //   - recalled_messages/{msgId}
+    //       Fields: recalled (bool), recalledBy, recalledAt
+    //   - room_pinned_messages/{roomId}
+    //       Fields: roomKey, messageId, senderName, preview, updatedAt
+    //   - typing_status/{statusId}
+    //       Fields: dynamic u_<userId> ({ name, updatedAt })
+    //   - voice_messages/{msgId}
+    //       Fields: id, roomKey, senderId, senderName, audioBase64, durationSec, timestamp
+    //   - user_pokes/{pokeId}
+    //       Fields: id, fromUserId, fromUserName, fromUserAvatar, toUserId, timestamp
+    //   - call_sessions/{callId}
+    //       Fields: id, roomCode, callerId, callerName, callerAvatar, calleeId,
+    //       calleeName, callType (VOICE|VIDEO), status (RINGING|ACCEPTED|DECLINED|ENDED),
+    //       offerSdp, answerSdp, timestamp
+    //       Subcollections:
+    //         - candidates/{candId} (fromRole, candidate, sdpMid, sdpMLineIndex, timestamp)
     //   - fanpages/{pageId}
     //       Fields: name, category, bio, avatarUrl, coverUrl, creatorId, creatorName,
     //       followerIds (list), boostedFollowers (number), isVerified (bool), createdAt
@@ -109,6 +140,8 @@ service cloud.firestore {
     //       commentCount (number), shareCount (number), timestamp
     //       Subcollections:
     //         - comments/{commentId}
+    //   - fanpage_reviews/{reviewId}
+    //       Fields: id, pageId, userId, userName, userAvatar, rating (1..5), comment, timestamp
     //   - fanpage_ads/{adId}
     //       Fields: pageId, pageName, pageAvatar, creatorId, headline, bodyText,
     //       ctaLabel, budgetVnd, status, impressions, clicks, createdAt
@@ -118,8 +151,11 @@ service cloud.firestore {
     //       Fields: userId, targetId, targetType, status, note, timestamp, createdAt
     //   - buff_requests/{requestId}
     //       Fields: userId, targetId, targetScope, metric, quantity, status, timestamp
-    //   - email_otp_codes/{otpId}
-    //       Fields: email, purpose, otpHash, expiresAt, used, createdAt, verifiedAt
+    //   - email_otp_codes/{otpId} & email_otps/{otpId}
+    //       Fields: userId, email, purpose, otpHash, codeHash, sentAt, expiresAt, used,
+    //       createdAt, verifiedAt
+    //   - app_config/{docId}
+    //       Fields: webhookUrl, smtpEmail, smtpAppPassword
     //   - system/{docId} & system_config/{docId}
     //       Fields: announcement, maintenanceEnabled, maintenanceMessage,
     //       guestLoginEnabled, adminZaloPhone
@@ -259,8 +295,10 @@ service cloud.firestore {
         isOptString(data, 'username', 64) &&
         isOptString(data, 'passwordHash', 256) &&
         isOptString(data, 'displayName', 100) &&
-        (!( 'email' in data ) || data.email == null || isValidEmail(data.email)) &&
+        (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+        isOptBool(data, 'emailVerified') &&
         isOptMediaString(data, 'avatarUrl') &&
+        isOptMediaString(data, 'avatar') &&
         isOptMediaString(data, 'coverUrl') &&
         isOptString(data, 'thoughtNote', 500) &&
         isOptString(data, 'bio', 1000) &&
@@ -279,6 +317,7 @@ service cloud.firestore {
         (!('role' in data) || data.role == null || data.role in ['USER', 'ADMIN', 'GUEST', 'MODERATOR', 'user', 'admin', 'guest']) &&
         isOptBool(data, 'isBanned') &&
         isOptBool(data, 'isChatBanned') &&
+        isOptString(data, 'banReason', 500) &&
         isOptTimestampOrNumber(data, 'lastActive') &&
         isOptTimestampOrNumber(data, 'createdAt');
     }
@@ -337,8 +376,10 @@ service cloud.firestore {
 
     function isValidEmailLog(data) {
       return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'id', 128) &&
         isOptString(data, 'userId', 128) &&
         (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+        (!('toEmail' in data) || data.toEmail == null || isValidEmail(data.toEmail)) &&
         isOptString(data, 'subject', 200) &&
         isOptString(data, 'purpose', 64) &&
         isOptString(data, 'status', 64) &&
@@ -443,6 +484,7 @@ service cloud.firestore {
 
     function isValidReel(data) {
       return hasReasonableFieldCount(data, 25) &&
+        isOptString(data, 'id', 128) &&
         isOptString(data, 'authorId', 128) &&
         isOptString(data, 'authorName', 100) &&
         isOptMediaString(data, 'authorAvatar') &&
@@ -450,6 +492,7 @@ service cloud.firestore {
         isOptMediaString(data, 'videoUrl') &&
         isOptList(data, 'likedBy', 10000) &&
         isOptNonNegNumber(data, 'viewCount') &&
+        isOptNonNegNumber(data, 'commentCount') &&
         isOptTimestampOrNumber(data, 'createdAt') &&
         isOptTimestampOrNumber(data, 'timestamp');
     }
@@ -458,6 +501,7 @@ service cloud.firestore {
       return hasReasonableFieldCount(data, 25) &&
         isOptString(data, 'name', 150) &&
         isOptString(data, 'description', 2000) &&
+        isOptString(data, 'privacy', 32) &&
         isOptString(data, 'coverEmoji', 32) &&
         isOptString(data, 'creatorId', 128) &&
         isOptString(data, 'creatorName', 100) &&
@@ -493,7 +537,8 @@ service cloud.firestore {
     }
 
     function isValidChatMessage(data) {
-      return hasReasonableFieldCount(data, 25) &&
+      return hasReasonableFieldCount(data, 30) &&
+        isOptString(data, 'id', 128) &&
         isOptString(data, 'groupId', 128) &&
         isOptString(data, 'senderId', 128) &&
         isOptString(data, 'senderName', 100) &&
@@ -506,6 +551,11 @@ service cloud.firestore {
         isOptString(data, 'pollQuestion', 500) &&
         isOptList(data, 'pollOptions', 20) &&
         isOptBool(data, 'isPinned') &&
+        isOptBool(data, 'isRecalled') &&
+        isOptList(data, 'seenBy', 2000) &&
+        isOptString(data, 'replyMessageId', 128) &&
+        isOptString(data, 'replySenderName', 100) &&
+        isOptString(data, 'replyPreviewText', 500) &&
         isOptTimestampOrNumber(data, 'timestamp');
     }
 
@@ -609,9 +659,12 @@ service cloud.firestore {
 
     function isValidEmailOtp(data) {
       return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'userId', 128) &&
         (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
         isOptString(data, 'purpose', 64) &&
         isOptString(data, 'otpHash', 256) &&
+        isOptString(data, 'codeHash', 256) &&
+        isOptTimestampOrNumber(data, 'sentAt') &&
         isOptTimestampOrNumber(data, 'expiresAt') &&
         isOptBool(data, 'used') &&
         isOptTimestampOrNumber(data, 'createdAt') &&
@@ -677,6 +730,146 @@ service cloud.firestore {
         isOptNonNegNumber(data, 'distributablePotVnd') &&
         isOptTimestampOrNumber(data, 'createdAt') &&
         isOptTimestampOrNumber(data, 'updatedAt');
+    }
+
+    function isValidAppConfig(data) {
+      return hasReasonableFieldCount(data, 30) &&
+        (!('webhookUrl' in data) || data.webhookUrl == null || isValidUrl(data.webhookUrl)) &&
+        (!('smtpEmail' in data) || data.smtpEmail == null || isValidEmail(data.smtpEmail)) &&
+        isOptString(data, 'smtpAppPassword', 128);
+    }
+
+    function isValidCallSession(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'id', 128) &&
+        isOptString(data, 'roomCode', 128) &&
+        isOptString(data, 'callerId', 128) &&
+        isOptString(data, 'callerName', 100) &&
+        isOptMediaString(data, 'callerAvatar') &&
+        isOptString(data, 'calleeId', 128) &&
+        isOptString(data, 'calleeName', 100) &&
+        (!('callType' in data) || data.callType == null || data.callType in ['VOICE', 'VIDEO']) &&
+        (!('status' in data) || data.status == null || data.status in ['RINGING', 'ACCEPTED', 'DECLINED', 'ENDED']) &&
+        isOptString(data, 'offerSdp', 100000) &&
+        isOptString(data, 'answerSdp', 100000) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidCallIceCandidate(data) {
+      return hasReasonableFieldCount(data, 10) &&
+        (!('fromRole' in data) || data.fromRole == null || data.fromRole in ['caller', 'callee']) &&
+        isOptString(data, 'candidate', 4000) &&
+        isOptString(data, 'sdpMid', 128) &&
+        isOptNonNegNumber(data, 'sdpMLineIndex') &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidCommunityGroupMeta(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'groupId', 128) &&
+        isOptList(data, 'adminIds', 500) &&
+        isOptString(data, 'pinnedPostId', 128);
+    }
+
+    function isValidEditedMessage(data) {
+      return hasReasonableFieldCount(data, 10) &&
+        isOptString(data, 'messageId', 128) &&
+        isOptString(data, 'newContent', 5000) &&
+        isOptTimestampOrNumber(data, 'editedAt');
+    }
+
+    function isValidFanpageReview(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'id', 256) &&
+        isOptString(data, 'pageId', 128) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'userName', 100) &&
+        isOptMediaString(data, 'userAvatar') &&
+        (!('rating' in data) || data.rating == null || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&
+        isOptString(data, 'comment', 2000) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidFeedPoll(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'postId', 128) &&
+        isOptString(data, 'question', 500) &&
+        isOptList(data, 'pollOptions', 20) &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidNestedComment(data) {
+      return hasReasonableFieldCount(data, 20) &&
+        isOptString(data, 'id', 128) &&
+        isOptString(data, 'postId', 128) &&
+        isOptString(data, 'parentCommentId', 128) &&
+        isOptString(data, 'replyToName', 100) &&
+        isOptString(data, 'authorId', 128) &&
+        isOptString(data, 'authorName', 100) &&
+        isOptMediaString(data, 'authorAvatar') &&
+        isOptString(data, 'content', 5000) &&
+        isOptMediaString(data, 'imageUrl') &&
+        isOptString(data, 'sticker', 64) &&
+        isOptList(data, 'likedBy', 10000) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidPrivateReadReceipt(data) {
+      // Dynamic per-participant keys: seen_<userId>, seenAt_<userId>
+      return hasReasonableFieldCount(data, 20);
+    }
+
+    function isValidRecalledMessage(data) {
+      return hasReasonableFieldCount(data, 10) &&
+        isOptBool(data, 'recalled') &&
+        isOptString(data, 'recalledBy', 128) &&
+        isOptTimestampOrNumber(data, 'recalledAt');
+    }
+
+    function isValidRoomPinnedMessage(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'roomKey', 256) &&
+        isOptString(data, 'messageId', 128) &&
+        isOptString(data, 'senderName', 100) &&
+        isOptString(data, 'preview', 500) &&
+        isOptTimestampOrNumber(data, 'updatedAt');
+    }
+
+    function isValidStoryHighlight(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'id', 128) &&
+        isOptString(data, 'userId', 128) &&
+        isOptString(data, 'title', 100) &&
+        isOptString(data, 'textContent', 2000) &&
+        isOptMediaString(data, 'imageUrl') &&
+        isOptNumber(data, 'bgColorHex') &&
+        isOptTimestampOrNumber(data, 'createdAt');
+    }
+
+    function isValidTypingStatus(data) {
+      // Dynamic per-user keys: u_<userId> -> { name, updatedAt }
+      return hasReasonableFieldCount(data, 100);
+    }
+
+    function isValidUserPoke(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'id', 256) &&
+        isOptString(data, 'fromUserId', 128) &&
+        isOptString(data, 'fromUserName', 100) &&
+        isOptMediaString(data, 'fromUserAvatar') &&
+        isOptString(data, 'toUserId', 128) &&
+        isOptTimestampOrNumber(data, 'timestamp');
+    }
+
+    function isValidVoiceMessage(data) {
+      return hasReasonableFieldCount(data, 15) &&
+        isOptString(data, 'id', 128) &&
+        isOptString(data, 'roomKey', 256) &&
+        isOptString(data, 'senderId', 128) &&
+        isOptString(data, 'senderName', 100) &&
+        isOptMediaString(data, 'audioBase64') &&
+        (!('durationSec' in data) || data.durationSec == null || (data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 600)) &&
+        isOptTimestampOrNumber(data, 'timestamp');
     }
 
     // ===============================================================
@@ -984,6 +1177,133 @@ service cloud.firestore {
         allow update: if isValidChatMessage(request.resource.data) && immutableIfPresent('senderId');
         allow delete: if true;
       }
+    }
+
+    // Additional Android APK Collections & Subcollections
+    match /app_config/{docId} {
+      allow read: if true;
+      allow create: if isValidAppConfig(request.resource.data);
+      allow update: if isValidAppConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /call_sessions/{callId} {
+      allow read: if true;
+      allow create: if isValidCallSession(request.resource.data);
+      allow update: if isValidCallSession(request.resource.data) && immutableIfPresent('callerId') && immutableIfPresent('calleeId');
+      allow delete: if true;
+
+      match /candidates/{candId} {
+        allow read: if true;
+        allow create: if isValidCallIceCandidate(request.resource.data);
+        allow update: if isValidCallIceCandidate(request.resource.data);
+        allow delete: if true;
+      }
+    }
+
+    match /community_group_meta/{groupId} {
+      allow read: if true;
+      allow create: if isValidCommunityGroupMeta(request.resource.data);
+      allow update: if isValidCommunityGroupMeta(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /edited_messages/{msgId} {
+      allow read: if true;
+      allow create: if isValidEditedMessage(request.resource.data);
+      allow update: if isValidEditedMessage(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /email_otps/{otpId} {
+      allow read: if true;
+      allow create: if isValidEmailOtp(request.resource.data);
+      allow update: if isValidEmailOtp(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /fanpage_reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isValidFanpageReview(request.resource.data);
+      allow update: if isValidFanpageReview(request.resource.data) && immutableIfPresent('pageId') && immutableIfPresent('userId');
+      allow delete: if true;
+    }
+
+    match /feed_polls/{pollId} {
+      allow read: if true;
+      allow create: if isValidFeedPoll(request.resource.data);
+      allow update: if isValidFeedPoll(request.resource.data) && immutableIfPresent('createdAt');
+      allow delete: if true;
+    }
+
+    match /post_comments_v2/{commentId} {
+      allow read: if true;
+      allow create: if isValidNestedComment(request.resource.data);
+      allow update: if isValidNestedComment(request.resource.data) && immutableIfPresent('authorId');
+      allow delete: if true;
+    }
+
+    match /private_read_receipts/{receiptId} {
+      allow read: if true;
+      allow create: if isValidPrivateReadReceipt(request.resource.data);
+      allow update: if isValidPrivateReadReceipt(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /public_messages/{msgId} {
+      allow read: if true;
+      allow create: if isValidChatMessage(request.resource.data);
+      allow update: if isValidChatMessage(request.resource.data) && immutableIfPresent('senderId');
+      allow delete: if true;
+    }
+
+    match /recalled_messages/{msgId} {
+      allow read: if true;
+      allow create: if isValidRecalledMessage(request.resource.data);
+      allow update: if isValidRecalledMessage(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /room_pinned_messages/{roomId} {
+      allow read: if true;
+      allow create: if isValidRoomPinnedMessage(request.resource.data);
+      allow update: if isValidRoomPinnedMessage(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /story_highlights/{highlightId} {
+      allow read: if true;
+      allow create: if isValidStoryHighlight(request.resource.data);
+      allow update: if isValidStoryHighlight(request.resource.data) && immutableIfPresent('userId');
+      allow delete: if true;
+    }
+
+    match /typing_status/{statusId} {
+      allow read: if true;
+      allow create: if isValidTypingStatus(request.resource.data);
+      allow update: if isValidTypingStatus(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /user_pokes/{pokeId} {
+      allow read: if true;
+      allow create: if isValidUserPoke(request.resource.data);
+      allow update: if isValidUserPoke(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /user_security/{userId} {
+      allow read: if true;
+      allow create: if isValidUserSecurityMeta(request.resource.data);
+      allow update: if isValidUserSecurityMeta(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /voice_messages/{msgId} {
+      allow read: if true;
+      allow create: if isValidVoiceMessage(request.resource.data);
+      allow update: if isValidVoiceMessage(request.resource.data) && immutableIfPresent('senderId');
+      allow delete: if true;
     }
 
     // ===============================================================

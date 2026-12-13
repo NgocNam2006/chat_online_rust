@@ -1,10 +1,12 @@
-# Chat Online Rust (`com.chatonline.io` — `v3.0-rust`)
+# Chat Online Rust (`com.chatonline.io` — `v3.1-rust`)
 
-Phiên bản **Chat Online** viết **thuần bằng Rust** cho Android (`arm64-v8a` & `armeabi-v7a`), đồng bộ 1:1 kiến trúc tính năng và bố cục theo bản app Android gốc (`chat_online`), kết nối trực tiếp dự án Firebase **`chat-online-rust-747`**.
+Phiên bản **Chat Online** cho Android (`arm64-v8a` & `armeabi-v7a`), kết hợp giao diện **Jetpack Compose Material3** giống hoàn toàn 100% bản gốc (`chat_online`) cùng lõi **Rust Native (`libchat_online_rust.so`)** qua JNI, kết nối dự án Firebase **`chat-online-rust-747`**.
 
-## Kiến trúc Pure Rust (`v3.0-rust`)
-- **Không dùng bất kỳ mã nguồn nào của bản Web**: 100% logic, kết nối Firestore REST API, Auth + Email OTP, Chat (Chung/Riêng/Nhóm), Thông báo, Hồ sơ cá nhân, Cài đặt, Quản trị Admin 5 tab, Ví Coin, Voucher, Trò chơi (Đỏ Đen & Tiến Lên) và giao diện đều viết bằng **Rust Native (`rust-core/src/*.rs`)**.
-- **Giao diện & điều hướng giống app Android gốc**:
-  - Thanh tiêu đề 2 tầng kiểu Facebook (`[≡] [Tên tab] [+] [🔍] [💬]` + thanh tab trên: `Bảng tin | Chat | Thông báo | Donate | Cài đặt | Admin | Cá nhân`).
-  - Hỗ trợ chuyển đổi chế độ **Sáng / Tối** ngay trong menu `≡`.
-  - Menu `≡` đầy đủ: Reels, Trang, Đơn hàng và thanh toán, Nhập Voucher, Trò chơi, Hội nhóm cộng đồng, Bài viết đã lưu, Cài đặt & Bảo mật, Đăng xuất.
+## Kiến trúc Hybrid Jetpack Compose + Rust Native Core (`v3.1-rust`)
+- **Giao diện & Tính năng 1:1 bản gốc (`app/src/main/java/com/chatonline/io/`)**:
+  - Giữ nguyên 100% thiết kế Material3, chế độ Sáng/Tối, thanh tiêu đề 2 tầng Facebook-style, Bảng tin, Stories, Reels, Chat (Chung / Riêng 1-1 / Nhóm / Cuộc gọi / Voice / Poll), Hội nhóm cộng đồng, Trang & Quảng cáo, Thông báo & Kết bạn, Trang cá nhân, Cài đặt & Bảo mật 2FA, Admin Control Panel 5 tab, Đơn hàng & Thanh toán (Coin + Cảnh báo tiền ảo + Chuyển tiền + Trả góp + Voucher + Lịch sử), Donate (VietQR + mở trực tiếp Vietcombank), Đỏ Đen multiplayer 20s & Tiến Lên Miền Nam.
+- **Lõi Rust Native (`rust-core/src/*.rs` → `libchat_online_rust.so`)**:
+  - `tienlen.rs`: Engine luật Tiến Lên Miền Nam & Bot AI native.
+  - `security.rs`: Xác thực 2FA TOTP (RFC-6238) native.
+  - `smtp.rs`: Gửi OTP qua Gmail SMTP (`lettre` + `rustls` + `webpki-roots`).
+  - `lib.rs` ↔ `RustCoreBridge.kt`: Cầu nối JNI tốc độ cao.
