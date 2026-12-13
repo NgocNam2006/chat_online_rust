@@ -258,7 +258,7 @@ fn App() -> impl IntoView {
                                         <div class="card">
                                             <h3 style="margin-bottom:10px">"💬 Phòng Chat Tổng (Firebase chat-online-rust-747)"</h3>
                                             <div style="max-height:380px;overflow-y:auto;margin-bottom:10px">
-                                                <For each=move || chats.get().into_iter().rev().collect::<Vec<_>>() key=|m| sfield(m, "_id") let:m>
+                                                <For each={move || chats.get().into_iter().rev().collect::<Vec<_>>()} key=|m| sfield(m, "_id") let:m>
                                                     <div class="msg"><strong>{sfield(&m, "senderName")}": "</strong>{sfield(&m, "content")}</div>
                                                 </For>
                                             </div>
