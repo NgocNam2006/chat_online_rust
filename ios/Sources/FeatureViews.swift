@@ -504,8 +504,12 @@ struct DonateScreenView: View {
     @State private var copied = false
 
     private var qrUrl: URL? {
-        let encodedName = FirebaseStore.donateAccountName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "HO%20NGOC%20NAM"
-        return URL(string: "https://img.vietqr.io/image/\(FirebaseStore.donateBankBin)-\(FirebaseStore.donateAccountNo)-compact2.png?accountName=\(encodedName)")
+        let urlStr = RustBridge.buildVietQrUrl(
+            bankBin: FirebaseStore.donateBankBin,
+            accountNo: FirebaseStore.donateAccountNo,
+            accountName: FirebaseStore.donateAccountName
+        )
+        return URL(string: urlStr)
     }
 
     var body: some View {

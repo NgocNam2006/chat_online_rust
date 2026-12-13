@@ -117,7 +117,7 @@ struct UpdateInfo {
 // MARK: - Native Firebase iOS SDK Store (100% compatible with Android Firestore schema)
 
 final class FirebaseStore: ObservableObject {
-    static let currentVersion = "v3.3-rust"
+    static let currentVersion = "v3.4-rust"
     static let githubRepo = "NgocNam2006/chat_online_rust"
     // Exact Android DonateScreen.kt bank details
     static let donateBankName = "Vietcombank"
@@ -227,6 +227,8 @@ final class FirebaseStore: ObservableObject {
     // MARK: - Crypto & Date Helpers
 
     static func sha256(_ input: String) -> String {
+        let rustHash = RustBridge.sha256(input)
+        if rustHash.count == 64 { return rustHash }
         let digest = SHA256.hash(data: Data(input.utf8))
         return digest.map { String(format: "%02x", $0) }.joined()
     }

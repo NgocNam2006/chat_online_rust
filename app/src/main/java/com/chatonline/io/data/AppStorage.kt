@@ -46,6 +46,7 @@ class AppStorage(private val context: Context) {
         get() = if (isFirebaseReady) runCatching { FirebaseFirestore.getInstance() }.getOrNull() else null
 
     private fun hashPassword(raw: String): String {
+        RustCoreBridge.sha256Hex(raw)?.let { return it }
         val bytes = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
         return bytes.joinToString("") { "%02x".format(it) }
     }

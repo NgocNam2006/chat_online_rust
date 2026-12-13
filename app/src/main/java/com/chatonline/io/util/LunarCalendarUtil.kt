@@ -106,6 +106,17 @@ object LunarCalendarUtil {
         val dd = date.dayOfMonth
         val mm = date.monthValue
         val yy = date.year
+        com.chatonline.io.data.RustCoreBridge.solarToLunarJson(dd, mm, yy)?.let { jsonStr ->
+            runCatching {
+                val obj = org.json.JSONObject(jsonStr)
+                return LunarDate(
+                    day = obj.getInt("day"),
+                    month = obj.getInt("month"),
+                    year = obj.getInt("year"),
+                    isLeap = obj.optBoolean("isLeap", false)
+                )
+            }
+        }
         val timeZone = 7.0
         val dayNumber = jdFromDate(dd, mm, yy)
         val k = floor((dayNumber - 2415021.076998695) / 29.530588853).toInt()

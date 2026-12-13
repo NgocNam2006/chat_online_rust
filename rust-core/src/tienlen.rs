@@ -251,3 +251,118 @@ pub fn choose_bot_move(hand_raw: &[i32], table_cards: &[i32]) -> Vec<i32> {
         .min_by_key(|c| *c.last().unwrap_or(&i32::MAX))
         .unwrap_or_default()
 }
+
+fn lcg_next(state: &mut u64) -> u64 {
+    *state = state
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
+    *state
+}
+
+/// Shuffle a 52-card deck and deal 13 sorted cards to each player (2, 3, or 4 players)
+pub fn deal_hands_json(num_players: usize, seed_ms: u64) -> String {
+    let n = num_players.clamp(2, 4);
+    let mut deck: Vec<i32> = (0..52).collect();
+    let mut rng = if seed_ms == 0 { 0xCAFE_BABE_1234_5678 } else { seed_ms };
+    for i in (1..deck.len()).rev() {
+        let j = (lcg_next(&mut rng) as usize) % (i + 1);
+        deck.swap(i, j);
+    }
+    let mut hands: Vec<Vec<i32>> = Vec::with_capacity(n);
+    for p in 0..n {
+        let mut h = deck[p * 13..(p + 1) * 13].to_vec();
+        h.sort();
+        hands.push(h);
+    }
+    serde_json::json!({
+        "playerCount": n,
+        "hands": hands
+    })
+    .to_string()
+}
+
+/// Calculate exact Tiến Lên ranking payouts (4 players: 1st +70% pot, 2nd +30% pot, 3rd -50% bet, 4th -100% bet)
+pub fn calc_rank_payouts_json(bet_amount: f64, num_players: usize) -> String {
+    let bet = bet_amount.max(0.0);
+    let n = num_players.clamp(2, 4);
+    match n {
+        2 => {
+            let pot = bet * 2.0;
+            serde_json::json!({
+                "playerCount": 2,
+                "betAmount": bet,
+                "totalPot": pot,
+                "payouts": [pot, 0.0],
+                "netDeltas": [bet, -bet]
+            })
+            .to_string()
+        }
+        3 => {
+            let pot = bet * 2.5; // 3rd loses 100%, 2nd loses 50% -> 1st gets 100% of pot
+            let r1 = (pot * 0.70).floor();
+            let r2 = (pot * 0.30).floor();
+            serde_json::json!({
+                "playerCount": 3,
+                "betAmount": bet,
+                "totalPot": pot,
+                "payouts": [r1, r2, 0.0],
+                "netDeltas": [r1 - bet, r2 - bet, -bet]
+            })
+            .to_string()
+        }
+        _ => {
+            // 4 players: 3rd loses 50% (refunded 50% = 0.5*bet), 4th loses 100%, remaining pot = 3.5 * bet
+            // Example: bet = 10k -> 3rd loses 5k -> total pot = 35k; 1st = 70% of 35k, 2nd = 30% of 35k
+            let total_pot = bet * 3.5;
+            let r1 = (total_pot * 0.70).floor();
+            let r2 = (total_pot * 0.30).floor();
+            let r3_refund = (bet * 0.50).floor();
+            serde_json::json!({
+                "playerCount": 4,
+                "betAmount": bet,
+                "totalPot": total_pot,
+                "payouts": [r1, r2, r3_refund, 0.0],
+                "netDeltas": [r1 - bet, r2 - bet, -(bet * 0.50).floor(), -bet]
+            })
+            .to_string()
+        }
+    }
+}
+
+/// Compute next active turn index & whether the current round resets (everyone else passed)
+pub fn next_turn_state_json(
+    current_turn: usize,
+    num_players: usize,
+    finished_players: &[usize],
+    passed_players: &[usize],
+) -> String {
+    let n = num_players.clamp(2, 4);
+    let active_count = (0..n).filter(|p| !finished_players.contains(p)).count();
+    if active_count <= 1 {
+        return serde_json::json!({
+            "matchOver": true,
+            "nextTurn": current_turn,
+            "resetRound": true
+        })
+        .to_string();
+    }
+    for step in 1..=n {
+        let cand = (current_turn + step) % n;
+        if !finished_players.contains(&cand) && !passed_players.contains(&cand) {
+            let reset_round = cand == current_turn;
+            return serde_json::json!({
+                "matchOver": false,
+                "nextTurn": cand,
+                "resetRound": reset_round
+            })
+            .to_string();
+        }
+    }
+    serde_json::json!({
+        "matchOver": false,
+        "nextTurn": current_turn,
+        "resetRound": true
+    })
+    .to_string()
+}
+

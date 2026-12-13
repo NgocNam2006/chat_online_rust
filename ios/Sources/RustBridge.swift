@@ -1,18 +1,32 @@
 import Foundation
 
 enum RustBridge {
-    static func engineVersion() -> String {
-        guard let ptr = rust_engine_version() else { return "v3.3-rust" }
+    private static func takeString(_ ptr: UnsafeMutablePointer<CChar>?, fallback: String = "") -> String {
+        guard let ptr = ptr else { return fallback }
         defer { rust_free_string(ptr) }
         return String(cString: ptr)
     }
 
+    static func engineVersion() -> String {
+        takeString(rust_engine_version(), fallback: "v3.4-rust")
+    }
+
+    static func sha256(_ input: String) -> String {
+        input.withCString { takeString(rust_sha256_hex($0)) }
+    }
+
     static func verifyTotp(secret: String, code: String) -> Bool {
         secret.withCString { sPtr in
-            code.withCString { cPtr in
-                rust_verify_totp(sPtr, cPtr)
-            }
+            code.withCString { cPtr in rust_verify_totp(sPtr, cPtr) }
         }
+    }
+
+    static func generateOtp(seedMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) -> String {
+        takeString(rust_generate_otp(seedMs), fallback: "000000")
+    }
+
+    static func generateTotpSecret(seedMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) -> String {
+        takeString(rust_generate_totp_secret(seedMs), fallback: "JBSWY3DPEHPK3PXP")
     }
 
     static func sendOtpEmail(to: String, code: String, purpose: String, recipientName: String = "") -> Result<Void, Error> {
@@ -20,14 +34,52 @@ enum RustBridge {
             code.withCString { cPtr in
                 purpose.withCString { pPtr in
                     recipientName.withCString { rPtr in
-                        guard let resPtr = rust_send_otp_email(toPtr, cPtr, pPtr, rPtr) else { return "" }
-                        defer { rust_free_string(resPtr) }
-                        return String(cString: resPtr)
+                        takeString(rust_send_otp_email(toPtr, cPtr, pPtr, rPtr))
                     }
                 }
             }
         }
         return errStr.isEmpty ? .success(()) : .failure(NSError(domain: "RustSMTP", code: 1, userInfo: [NSLocalizedDescriptionKey: errStr]))
+    }
+
+    static func makePrivateChatId(_ a: String, _ b: String) -> String {
+        a.withCString { aPtr in
+            b.withCString { bPtr in takeString(rust_make_private_chat_id(aPtr, bPtr)) }
+        }
+    }
+
+    static func buildVietQrUrl(bankBin: String = "970436", accountNo: String = "1070305973", accountName: String = "HO NGOC NAM", amount: Int64 = 0, addInfo: String = "") -> String {
+        bankBin.withCString { binPtr in
+            accountNo.withCString { accPtr in
+                accountName.withCString { namePtr in
+                    addInfo.withCString { infoPtr in
+                        takeString(rust_build_vietqr_url(binPtr, accPtr, namePtr, amount, infoPtr))
+                    }
+                }
+            }
+        }
+    }
+
+    static func formatCoin(_ amount: Int64) -> String {
+        takeString(rust_format_coin(amount), fallback: "\(amount) Coin")
+    }
+
+    static func checkGithubUpdateJson(repo: String, currentVersion: String, platform: String = "ios") -> String {
+        repo.withCString { rPtr in
+            currentVersion.withCString { cPtr in
+                platform.withCString { pPtr in
+                    takeString(rust_check_github_update(rPtr, cPtr, pPtr))
+                }
+            }
+        }
+    }
+
+    static func dodenSettleBetJson(side: String, amount: Double, d1: Int32, d2: Int32, d3: Int32, playerName: String) -> String {
+        side.withCString { sPtr in
+            playerName.withCString { pPtr in
+                takeString(rust_doden_settle_bet(sPtr, amount, d1, d2, d3, pPtr))
+            }
+        }
     }
 
     static func tienLenCanBeat(play: [Int32], table: [Int32]) -> Bool {
@@ -48,5 +100,9 @@ enum RustBridge {
             }
         }
         return Array(out.prefix(count))
+    }
+
+    static func tienLenCalcPayoutsJson(betAmount: Double, numPlayers: Int32) -> String {
+        takeString(rust_tienlen_calc_payouts(betAmount, numPlayers))
     }
 }
