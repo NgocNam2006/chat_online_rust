@@ -224,6 +224,7 @@ private fun VoiceTimelineRow(
     voice: VoiceMessageItem,
     currentUserId: String,
     isVerifiedSender: Boolean,
+    senderTier: String = "FREE",
     showSenderName: Boolean,
     onOpenUserProfile: (String) -> Unit
 ) {
@@ -253,7 +254,7 @@ private fun VoiceTimelineRow(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF475569)
                     )
-                    VerifiedBadgeIcon(isVerified = isVerifiedSender, size = 12.dp)
+                    VerifiedBadgeIcon(isVerified = isVerifiedSender, size = 12.dp, membershipTier = senderTier)
                 }
             }
             VoiceMessagePlayerChip(voice = voice, isMine = isMine)
@@ -826,6 +827,7 @@ private fun PublicGlobalChatPane(
                             voice = entry.voice,
                             currentUserId = currentUser.id,
                             isVerifiedSender = userMetaMap[entry.voice.senderId]?.isVerified == true,
+                            senderTier = userMetaMap[entry.voice.senderId]?.membershipTier ?: "FREE",
                             showSenderName = true,
                             onOpenUserProfile = onOpenUserProfile
                         )
@@ -842,6 +844,7 @@ private fun PublicGlobalChatPane(
                             currentUserId = currentUser.id,
                             isAdmin = isAdmin,
                             isVerifiedSender = userMetaMap[msg.senderId]?.isVerified == true,
+                            senderTier = userMetaMap[msg.senderId]?.membershipTier ?: "FREE",
                             isRecalled = isRecalled,
                             showReactionPicker = reactionTargetMsgId == msg.id && !isRecalled,
                             onToggleReactionPicker = {
@@ -1082,6 +1085,7 @@ private fun GlobalMessageBubble(
     currentUserId: String,
     isAdmin: Boolean,
     isVerifiedSender: Boolean,
+    senderTier: String = "FREE",
     isRecalled: Boolean,
     showReactionPicker: Boolean,
     onToggleReactionPicker: () -> Unit,
@@ -1128,7 +1132,7 @@ private fun GlobalMessageBubble(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF475569)
                     )
-                    VerifiedBadgeIcon(isVerified = isVerifiedSender, size = 12.dp)
+                    VerifiedBadgeIcon(isVerified = isVerifiedSender, size = 12.dp, membershipTier = senderTier)
                     if (message.senderRole == UserRole.ADMIN) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("ADMIN", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = DangerRed)
@@ -1379,7 +1383,7 @@ private fun PrivateContactsListPane(
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(friend.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    VerifiedBadgeIcon(isVerified = userMetaMap[friend.id]?.isVerified == true, size = 14.dp)
+                                    VerifiedBadgeIcon(isVerified = userMetaMap[friend.id]?.isVerified == true, size = 14.dp, membershipTier = userMetaMap[friend.id]?.membershipTier ?: "FREE")
                                 }
                                 OnlineStatusPill(presence = presence)
                             }
@@ -1594,7 +1598,7 @@ private fun PrivateRoomChatPane(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(partner.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            VerifiedBadgeIcon(isVerified = userMetaMap[partner.id]?.isVerified == true, size = 14.dp)
+                            VerifiedBadgeIcon(isVerified = userMetaMap[partner.id]?.isVerified == true, size = 14.dp, membershipTier = userMetaMap[partner.id]?.membershipTier ?: "FREE")
                         }
                         OnlineStatusPill(presence = partnerPresence)
                     }
@@ -1731,6 +1735,7 @@ private fun PrivateRoomChatPane(
                             voice = entry.voice,
                             currentUserId = currentUser.id,
                             isVerifiedSender = userMetaMap[entry.voice.senderId]?.isVerified == true,
+                            senderTier = userMetaMap[entry.voice.senderId]?.membershipTier ?: "FREE",
                             showSenderName = false,
                             onOpenUserProfile = onOpenUserProfile
                         )
@@ -2523,6 +2528,7 @@ private fun GroupRoomChatPane(
                             voice = entry.voice,
                             currentUserId = currentUser.id,
                             isVerifiedSender = userMetaMap[entry.voice.senderId]?.isVerified == true,
+                            senderTier = userMetaMap[entry.voice.senderId]?.membershipTier ?: "FREE",
                             showSenderName = true,
                             onOpenUserProfile = onOpenUserProfile
                         )
@@ -2911,7 +2917,7 @@ private fun GroupRoomChatPane(
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(member.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    VerifiedBadgeIcon(isVerified = userMetaMap[member.id]?.isVerified == true, size = 13.dp)
+                                    VerifiedBadgeIcon(isVerified = userMetaMap[member.id]?.isVerified == true, size = 13.dp, membershipTier = userMetaMap[member.id]?.membershipTier ?: "FREE")
                                 }
                                 Text("@${member.username}", fontSize = 11.sp, color = Color(0xFF64748B))
                             }

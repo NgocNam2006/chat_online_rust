@@ -140,13 +140,27 @@ pub fn membership_tier_price(tier: &str) -> f64 {
     }
 }
 
-/// Canonical 5-tier VIP membership catalog (FREE, PLUS, PRO, ULTRA, ULTIMATE)
+/// Calculate price for 1 month or 12 months (20% discount on 12-month plan)
+pub fn membership_tier_price_for_months(tier: &str, duration_months: i32) -> f64 {
+    let monthly = membership_tier_price(tier);
+    if monthly <= 0.0 {
+        return 0.0;
+    }
+    if duration_months >= 12 {
+        (monthly * 12.0 * 0.80).floor()
+    } else {
+        monthly
+    }
+}
+
+/// Canonical 5-tier VIP membership catalog with 1-month and 12-month pricing
 pub fn get_membership_plans_json() -> String {
     json!([
         {
             "id": "FREE",
             "name": "FREE",
-            "priceCoin": 0,
+            "priceMonth1": 0,
+            "priceMonth12": 0,
             "rank": 0,
             "grantsVerified": false,
             "colors": ["#64748B", "#94A3B8"],
@@ -156,53 +170,58 @@ pub fn get_membership_plans_json() -> String {
         {
             "id": "PLUS",
             "name": "PLUS",
-            "priceCoin": 200000,
+            "priceMonth1": 200000,
+            "priceMonth12": 1920000,
             "rank": 1,
             "grantsVerified": true,
             "colors": ["#16A34A", "#22C55E"],
             "borderColor": "#4ADE80",
-            "description": "200,000 Coin • Bảng hiệu xanh lá + Kích hoạt Tick xanh"
+            "description": "200k/tháng • 1,920k/12 tháng (-20%) • Bảng hiệu xanh lá + Tick xanh"
         },
         {
             "id": "PRO",
             "name": "PRO",
-            "priceCoin": 500000,
+            "priceMonth1": 500000,
+            "priceMonth12": 4800000,
             "rank": 2,
             "grantsVerified": true,
             "colors": ["#2563EB", "#06B6D4"],
             "borderColor": "#38BDF8",
-            "description": "500,000 Coin • Bảng hiệu Gradient Xanh Lam-Ngọc + Tick xanh"
+            "description": "500k/tháng • 4,800k/12 tháng (-20%) • Gradient Xanh Lam-Ngọc + Tick xanh"
         },
         {
             "id": "ULTRA",
             "name": "ULTRA",
-            "priceCoin": 1000000,
+            "priceMonth1": 1000000,
+            "priceMonth12": 9600000,
             "rank": 3,
             "grantsVerified": true,
             "colors": ["#7C3AED", "#EC4899", "#F43F5E"],
             "borderColor": "#F472B6",
-            "description": "1,000,000 Coin • Bảng hiệu Gradient Tím-Hồng rực rỡ + Tick xanh"
+            "description": "1tr/tháng • 9,600k/12 tháng (-20%) • Gradient Tím-Hồng rực rỡ + Tick xanh"
         },
         {
             "id": "ULTIMATE",
             "name": "ULTIMATE",
-            "priceCoin": 2000000,
+            "priceMonth1": 2000000,
+            "priceMonth12": 19200000,
             "rank": 4,
             "grantsVerified": true,
             "colors": ["#F59E0B", "#EF4444", "#A855F7", "#06B6D4"],
             "borderColor": "#FDE047",
-            "description": "2,000,000 Coin • Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Tick xanh"
+            "description": "2tr/tháng • 19,200k/12 tháng (-20%) • Đa sắc Hoàng Kim + Tick xanh"
         }
     ])
     .to_string()
 }
 
-/// Validate and plan a VIP membership purchase (deducts Coin, sets tier, enables blue checkmark for PLUS+)
+/// Validate and plan a VIP membership purchase (1 month or 12 months, deducts Coin, sets tier + expiry, enables blue checkmark for PLUS+)
 pub fn plan_membership_purchase(
     user_id: &str,
     username: &str,
     current_tier: &str,
     target_tier: &str,
+    duration_months: i32,
     current_balance: f64,
     now_ms: i64,
 ) -> String {
@@ -213,31 +232,36 @@ pub fn plan_membership_purchase(
     let tgt = normalize_membership_tier(target_tier);
     let cur_rank = membership_tier_rank(cur);
     let tgt_rank = membership_tier_rank(tgt);
+    let months = if duration_months >= 12 { 12 } else { 1 };
 
     if tgt == "FREE" {
-        return json!({ "ok": false, "error": "Gói FREE đã được kích hoạt sẵn miễn phí." }).to_string();
-    }
-    if cur == tgt {
-        return json!({ "ok": false, "error": format!("Bạn đang sở hữu gói {} rồi.", tgt) }).to_string();
+        return json!({ "ok": false, "error": "Gói FREE đã được kích hoạt sẵn miễn phí (0 Coin)." }).to_string();
     }
     if tgt_rank < cur_rank {
         return json!({ "ok": false, "error": format!("Bạn đang dùng gói {} cao hơn gói {}.", cur, tgt) }).to_string();
     }
 
-    let price = membership_tier_price(tgt);
+    let price = membership_tier_price_for_months(tgt, months);
     if !current_balance.is_finite() || current_balance < price {
         return json!({
             "ok": false,
-            "error": format!("Số dư không đủ! Cần {} Coin để mua gói {}.", price as i64, tgt)
+            "error": format!("Số dư không đủ! Cần {} Coin để mua gói {} ({} tháng).", price as i64, tgt, months)
         })
         .to_string();
     }
 
     let grants_verified = tgt_rank >= 1;
     let new_balance = current_balance - price;
+    let days: i64 = if months == 12 { 365 } else { 30 };
+    let expires_at_ms = now_ms + days * 86_400_000;
+    let duration_label = if months == 12 { "12 tháng" } else { "1 tháng" };
+
     json!({
         "ok": true,
         "targetTier": tgt,
+        "durationMonths": months,
+        "durationLabel": duration_label,
+        "expiresAtMs": expires_at_ms,
         "priceCoin": price,
         "newBalance": new_balance,
         "grantsVerified": grants_verified,
@@ -245,11 +269,13 @@ pub fn plan_membership_purchase(
             "userId": user_id,
             "type": "membership_purchase",
             "amount": -price,
-            "description": format!("Mua gói thành viên {} ({})", tgt, username),
+            "description": format!("Mua gói {} ({}) — {}", tgt, duration_label, username),
             "createdAt": now_ms
         },
         "userPatch": {
             "membershipTier": tgt,
+            "membershipDurationMonths": months,
+            "membershipExpiresAt": expires_at_ms,
             "isVerified": grants_verified
         }
     })

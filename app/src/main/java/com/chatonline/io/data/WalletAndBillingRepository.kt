@@ -1226,9 +1226,11 @@ object WalletRepository {
     suspend fun purchaseMembershipPlan(
         buyer: UserAccount,
         currentTier: String,
-        targetTier: String
+        targetTier: String,
+        durationMonths: Int = 1
     ): Result<UserWallet> = runCatching {
         val now = System.currentTimeMillis()
+        val months = if (durationMonths >= 12) 12 else 1
         val cur = getWalletOnce(buyer.id)
         if (cur.isMoneyRestricted(now)) {
             writeWallet(cur.copy(badDebtFlag = true))
@@ -1240,12 +1242,14 @@ object WalletRepository {
             username = buyer.username,
             currentTier = currentTier,
             targetTier = targetTier,
+            durationMonths = months,
             currentBalance = cur.balanceVnd.toDouble(),
             nowMs = now
         )
         val priceCoin: Long
         val cleanTarget: String
         val grantsVerified: Boolean
+        val expiresAtMs: Long
         if (!planJsonStr.isNullOrBlank()) {
             val obj = org.json.JSONObject(planJsonStr)
             if (!obj.optBoolean("ok", false)) {
@@ -1254,25 +1258,31 @@ object WalletRepository {
             priceCoin = obj.optDouble("priceCoin", 0.0).toLong()
             cleanTarget = obj.optString("targetTier", targetTier.uppercase())
             grantsVerified = obj.optBoolean("grantsVerified", true)
+            expiresAtMs = obj.optLong("expiresAtMs", now + (if (months == 12) 365L else 30L) * 86_400_000L)
         } else {
             cleanTarget = targetTier.trim().uppercase()
-            priceCoin = when (cleanTarget) {
+            val monthly = when (cleanTarget) {
                 "PLUS" -> 200_000L
                 "PRO" -> 500_000L
                 "ULTRA" -> 1_000_000L
                 "ULTIMATE" -> 2_000_000L
-                else -> error("Gói FREE đã kích hoạt sẵn miễn phí.")
+                else -> error("Gói FREE đã kích hoạt sẵn miễn phí (0 Coin).")
             }
+            priceCoin = if (months == 12) (monthly * 12L * 80L) / 100L else monthly
             require(cur.balanceVnd >= priceCoin) { "Số dư không đủ (cần ${formatVnd(priceCoin)})!" }
             grantsVerified = true
+            expiresAtMs = now + (if (months == 12) 365L else 30L) * 86_400_000L
         }
 
+        val durationLabel = if (months == 12) "12 tháng" else "1 tháng"
         val newBal = cur.balanceVnd - priceCoin
         val updated = cur.copy(balanceVnd = newBal, updatedAt = now)
         writeWallet(updated)
 
         val userUpdate = hashMapOf<String, Any>(
             "membershipTier" to cleanTarget,
+            "membershipDurationMonths" to months,
+            "membershipExpiresAt" to expiresAtMs,
             "isVerified" to grantsVerified
         )
         db.collection("users").document(buyer.id).set(userUpdate, SetOptions.merge()).await()
@@ -1280,6 +1290,8 @@ object WalletRepository {
             hashMapOf<String, Any>(
                 "userId" to buyer.id,
                 "membershipTier" to cleanTarget,
+                "membershipDurationMonths" to months,
+                "membershipExpiresAt" to expiresAtMs,
                 "isVerified" to grantsVerified
             ),
             SetOptions.merge()
@@ -1291,17 +1303,17 @@ object WalletRepository {
             amountVnd = priceCoin,
             balanceAfterVnd = newBal,
             debtAfterVnd = cur.debtVnd,
-            title = "Mua gói thành viên $cleanTarget",
-            note = "Kích hoạt bảng hiệu $cleanTarget + Tick xanh",
+            title = "Mua gói $cleanTarget ($durationLabel)",
+            note = "Kích hoạt bảng hiệu $cleanTarget + Tick xanh ($durationLabel)",
             actorName = buyer.displayName
         )
         recordOrder(
             userId = buyer.id,
             userName = buyer.displayName,
-            orderType = "MEMBERSHIP_$cleanTarget",
+            orderType = "MEMBERSHIP_${cleanTarget}_${months}M",
             targetId = buyer.id,
             targetName = buyer.displayName,
-            serviceDetail = "Gói thành viên $cleanTarget (Bảng hiệu + Tick xanh)",
+            serviceDetail = "Gói thành viên $cleanTarget ($durationLabel • Bảng hiệu + Tick xanh)",
             quantity = 1,
             amountVnd = priceCoin,
             paymentMode = "BALANCE",
@@ -1309,8 +1321,37 @@ object WalletRepository {
         )
         sendWalletNotification(
             userId = buyer.id,
-            message = "Chúc mừng! Bạn đã nâng cấp lên gói $cleanTarget và kích hoạt huy hiệu Tick xanh!"
+            message = "Chúc mừng! Bạn đã kích hoạt gói $cleanTarget ($durationLabel) kèm huy hiệu Tick xanh!"
         )
         updated
+    }
+
+    /**
+     * Admin chỉnh gói thành viên (FREE / PLUS / PRO / ULTRA / ULTIMATE) cho bất kỳ user nào từ Control Panel.
+     */
+    suspend fun adminSetUserMembershipTier(targetUserId: String, targetTier: String): Result<Unit> = runCatching {
+        val clean = targetTier.trim().uppercase().takeIf { it in setOf("FREE", "PLUS", "PRO", "ULTRA", "ULTIMATE") } ?: "FREE"
+        val grantsVerified = clean != "FREE"
+        val now = System.currentTimeMillis()
+        db.collection("users").document(targetUserId).set(
+            hashMapOf<String, Any>(
+                "membershipTier" to clean,
+                "isVerified" to grantsVerified,
+                "membershipUpdatedAt" to now
+            ),
+            SetOptions.merge()
+        ).await()
+        db.collection("user_social_meta").document(targetUserId).set(
+            hashMapOf<String, Any>(
+                "userId" to targetUserId,
+                "membershipTier" to clean,
+                "isVerified" to grantsVerified
+            ),
+            SetOptions.merge()
+        ).await()
+        sendWalletNotification(
+            userId = targetUserId,
+            message = "Quản trị viên đã cập nhật gói thành viên của bạn thành $clean."
+        )
     }
 }

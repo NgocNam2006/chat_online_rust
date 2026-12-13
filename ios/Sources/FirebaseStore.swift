@@ -1029,16 +1029,18 @@ final class FirebaseStore: ObservableObject {
         return "FREE"
     }
 
-    func purchaseMembershipPlan(targetTier: String, completion: @escaping (Bool, String) -> Void) {
+    func purchaseMembershipPlan(targetTier: String, durationMonths: Int32 = 1, completion: @escaping (Bool, String) -> Void) {
         guard let db = db, let user = currentUser, !user.isGuest else {
             completion(false, "Vui lòng đăng nhập tài khoản chính để mua gói.")
             return
         }
+        let months: Int32 = durationMonths >= 12 ? 12 : 1
         let planStr = RustBridge.planMembershipPurchaseJson(
             userId: user.id,
             username: user.username,
             currentTier: user.membershipTier,
             targetTier: targetTier,
+            durationMonths: months,
             currentBalance: walletBalance,
             nowMs: Self.nowMs
         )
@@ -1054,15 +1056,21 @@ final class FirebaseStore: ObservableObject {
         let price = json["priceCoin"] as? Double ?? 0
         let cleanTier = json["targetTier"] as? String ?? targetTier.uppercased()
         let grantsVerified = json["grantsVerified"] as? Bool ?? true
+        let expiresAtMs = json["expiresAtMs"] as? Int64 ?? (Self.nowMs + Int64(months == 12 ? 365 : 30) * 86_400_000)
+        let durLabel = months == 12 ? "12 tháng" : "1 tháng"
 
-        adjustBalance(delta: -price, description: "Mua gói thành viên \(cleanTier)", type: "membership_purchase")
+        adjustBalance(delta: -price, description: "Mua gói \(cleanTier) (\(durLabel))", type: "membership_purchase")
         db.collection("users").document(user.id).setData([
             "membershipTier": cleanTier,
+            "membershipDurationMonths": Int(months),
+            "membershipExpiresAt": expiresAtMs,
             "isVerified": grantsVerified
         ], merge: true)
         db.collection("user_social_meta").document(user.id).setData([
             "userId": user.id,
             "membershipTier": cleanTier,
+            "membershipDurationMonths": Int(months),
+            "membershipExpiresAt": expiresAtMs,
             "isVerified": grantsVerified
         ], merge: true)
         var updated = user
@@ -1070,7 +1078,23 @@ final class FirebaseStore: ObservableObject {
         updated.isVerified = grantsVerified
         currentUser = updated
         saveSession(updated)
-        completion(true, "Chúc mừng! Đã kích hoạt gói \(cleanTier) + Tick xanh!")
+        completion(true, "Chúc mừng! Đã kích hoạt gói \(cleanTier) (\(durLabel)) + Tick xanh!")
+    }
+
+    func adminSetUserMembershipTier(_ target: AppUser, tier: String) {
+        guard let db = db else { return }
+        let clean = tier.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let grantsVerified = clean != "FREE"
+        db.collection("users").document(target.id).setData([
+            "membershipTier": clean,
+            "isVerified": grantsVerified,
+            "membershipUpdatedAt": Self.nowMs
+        ], merge: true)
+        db.collection("user_social_meta").document(target.id).setData([
+            "userId": target.id,
+            "membershipTier": clean,
+            "isVerified": grantsVerified
+        ], merge: true)
     }
 
     // MARK: - Helpers

@@ -216,7 +216,7 @@ function vipBadgeHtml(tier) {
 
 function verifiedHtml(userId) {
   const meta = state.userMeta[userId];
-  const userObj = state.allUsers.find((u) => u.id === userId);
+  const userObj = (state.users || []).find((u) => u.id === userId);
   const tier = (meta?.membershipTier || userObj?.membershipTier || "FREE").toUpperCase();
   const isVer = Boolean(meta?.isVerified || userObj?.isVerified || tier !== "FREE");
   return `${vipBadgeHtml(tier)}${isVer ? `<span class="material-symbols-rounded verified-icon">verified</span>` : ""}`;
@@ -1000,7 +1000,7 @@ function buildChatHtml() {
     </div>
     ${state.chatSubTab === "private" ? `
       <div class="chips-row">
-        ${friends.map((f) => `<button class="chip ${state.activePartnerId === f.id ? "active" : ""}" data-select-partner="${esc(f.id)}">${esc(f.displayName)}</button>`).join("") || `<span style="font-size:12px;color:var(--text-muted);">Hãy kết bạn để nhắn tin riêng!</span>`}
+        ${friends.map((f) => `<button class="chip ${state.activePartnerId === f.id ? "active" : ""}" data-select-partner="${esc(f.id)}">${esc(f.displayName)}${verifiedHtml(f.id)}</button>`).join("") || `<span style="font-size:12px;color:var(--text-muted);">Hãy kết bạn để nhắn tin riêng!</span>`}
       </div>` : ""}
     ${state.chatSubTab === "group" ? `
       <div class="chips-row">
@@ -1016,7 +1016,7 @@ function buildChatHtml() {
               return `<div class="msg-row ${mine ? "mine" : ""}">
                 ${!mine ? `<div data-open-profile="${esc(m.senderId)}" style="cursor:pointer;">${avatarHtml(m.senderAvatar || "😀", 30)}</div>` : ""}
                 <div class="msg-bubble">
-                  ${!mine ? `<div class="msg-sender">${esc(m.senderName)}</div>` : ""}
+                  ${!mine ? `<div class="msg-sender">${esc(m.senderName)}${verifiedHtml(m.senderId)}</div>` : `<div class="msg-sender" style="text-align:right;">${esc(m.senderName)}${verifiedHtml(m.senderId)}</div>`}
                   ${m.content ? `<div>${esc(m.content)}</div>` : ""}
                   ${m.imageUrl ? `<img src="${esc(m.imageUrl)}" style="max-width:210px;border-radius:10px;margin-top:5px;display:block;cursor:zoom-in;" data-zoom-img="${esc(m.imageUrl)}" />` : ""}
                   <div class="msg-time">${formatTime(m.timestamp)}</div>
@@ -2691,14 +2691,21 @@ function wireAllEvents() {
     catch (err) { toast(err.message); }
   });
   document.querySelectorAll("[data-wo-tab]").forEach((el) => { el.onclick = () => { state.ordersTab = Number(el.dataset.woTab); render(); }; });
+  document.querySelectorAll("[data-vip-months]").forEach((el) => {
+    el.onclick = () => {
+      state.vipMonths = Number(el.dataset.vipMonths) === 12 ? 12 : 1;
+      render();
+    };
+  });
   document.querySelectorAll("[data-buy-vip]").forEach((el) => {
     el.onclick = async () => {
       const targetTier = el.dataset.buyVip;
+      const months = state.vipMonths === 12 ? 12 : 1;
       const curTier = String(state.userMeta[me.id]?.membershipTier || me.membershipTier || "FREE").toUpperCase();
       el.disabled = true;
       try {
-        await fb.purchaseMembershipPlan(me, curTier, targetTier);
-        toast(`Chúc mừng! Đã nâng cấp gói ${targetTier} + Tick xanh!`);
+        await fb.purchaseMembershipPlan(me, curTier, targetTier, months);
+        toast(`Chúc mừng! Đã kích hoạt gói ${targetTier} (${months} tháng) + Tick xanh!`);
         render();
       } catch (err) {
         toast(err?.message || "Mua gói thất bại!");
@@ -2827,6 +2834,16 @@ function wireAllEvents() {
     };
   });
   document.querySelectorAll("[data-adm-ban]").forEach((el) => { el.onclick = async () => { const u = state.users.find((x) => x.id === el.dataset.admBan); if (u) { await fb.adminUpdateUser(u.id, { isBanned: !u.isBanned }); toast("Đã cập nhật trạng thái khóa!"); } }; });
+  document.querySelectorAll("[data-adm-set-vip]").forEach((el) => {
+    el.onchange = async () => {
+      try {
+        await fb.adminSetUserMembershipTier(el.dataset.admSetVip, el.value);
+        toast(`Đã đổi gói thành viên sang ${el.value}!`);
+      } catch (err) {
+        toast(err?.message || "Đổi gói thất bại!");
+      }
+    };
+  });
   document.querySelectorAll("[data-adm-mute]").forEach((el) => { el.onclick = async () => { const u = state.users.find((x) => x.id === el.dataset.admMute); if (u) { await fb.adminUpdateUser(u.id, { isChatBanned: !u.isChatBanned }); toast("Đã cập nhật cấm chat!"); } }; });
   document.querySelectorAll("[data-adm-ctv]").forEach((el) => { el.onclick = async () => { const u = state.users.find((x) => x.id === el.dataset.admCtv); if (u) { await fb.adminUpdateUser(u.id, { role: u.role === "COLLABORATOR" ? "USER" : "COLLABORATOR" }); toast("Đã cập nhật vai trò CTV!"); } }; });
   document.querySelectorAll("[data-adm-mkadmin]").forEach((el) => { el.onclick = async () => { const u = state.users.find((x) => x.id === el.dataset.admMkadmin); if (u) { await fb.adminUpdateUser(u.id, { role: u.role === "ADMIN" ? "USER" : "ADMIN" }); toast("Đã cập nhật quyền Admin!"); } }; });

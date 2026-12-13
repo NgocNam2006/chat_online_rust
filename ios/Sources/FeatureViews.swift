@@ -468,7 +468,15 @@ struct ChatScreenView: View {
                             if isMine { Spacer() }
                             VStack(alignment: isMine ? .trailing : .leading, spacing: 3) {
                                 if !isMine {
-                                    Text(msg.senderName).font(.caption2.bold()).foregroundColor(.secondary)
+                                    let tier = store.tierForUser(msg.senderId)
+                                    let senderVerified = store.allUsers.first(where: { $0.id == msg.senderId })?.isVerified == true || tier != "FREE"
+                                    HStack(spacing: 4) {
+                                        Text(msg.senderName).font(.caption2.bold()).foregroundColor(.secondary)
+                                        MembershipBadgeView(tier: tier)
+                                        if senderVerified {
+                                            Image(systemName: "checkmark.seal.fill").foregroundColor(.blue).font(.system(size: 10))
+                                        }
+                                    }
                                 }
                                 Text(msg.text)
                                     .font(.subheadline)
@@ -835,13 +843,14 @@ struct OrdersWalletScreenView: View {
     @State private var transferNote = ""
     @State private var transferFeedback = ""
     @State private var vipFeedback = ""
+    @State private var selectedMonths: Int32 = 1
 
-    private let vipPlans: [(id: String, price: Int, label: String, rank: Int, desc: String)] = [
-        ("FREE", 0, "0 Coin (Miễn phí)", 0, "Kích hoạt sẵn • Bảng hiệu xám cạnh tên"),
-        ("PLUS", 200_000, "200,000 Coin", 1, "Bảng hiệu xanh lá + Kích hoạt Tick xanh"),
-        ("PRO", 500_000, "500,000 Coin", 2, "Bảng hiệu Gradient Xanh Lam-Ngọc + Tick xanh"),
-        ("ULTRA", 1_000_000, "1,000,000 Coin", 3, "Bảng hiệu Gradient Tím-Hồng rực rỡ + Tick xanh"),
-        ("ULTIMATE", 2_000_000, "2,000,000 Coin", 4, "Bảng hiệu Đa sắc Hoàng Kim cao cấp + Tick xanh")
+    private let vipPlans: [(id: String, p1: Int, p12: Int, rank: Int, desc: String)] = [
+        ("FREE", 0, 0, 0, "Kích hoạt sẵn (0 Coin) • Bảng hiệu xám cạnh tên"),
+        ("PLUS", 200_000, 1_920_000, 1, "Bảng hiệu xanh lá + Kích hoạt Tick xanh"),
+        ("PRO", 500_000, 4_800_000, 2, "Bảng hiệu Gradient Xanh Lam-Ngọc + Tick xanh"),
+        ("ULTRA", 1_000_000, 9_600_000, 3, "Bảng hiệu Gradient Tím-Hồng rực rỡ + Tick xanh"),
+        ("ULTIMATE", 2_000_000, 19_200_000, 4, "Bảng hiệu Đa sắc Hoàng Kim cao cấp + Tick xanh")
     ]
 
     private func rankOf(_ tier: String) -> Int {
@@ -888,8 +897,15 @@ struct OrdersWalletScreenView: View {
             if tab == 0 {
                 let currentTier = (store.currentUser?.membershipTier ?? "FREE").uppercased()
                 let curRank = rankOf(currentTier)
+                let durText = selectedMonths == 12 ? "12 tháng" : "1 tháng"
                 ScrollView {
                     VStack(spacing: 12) {
+                        Picker("Chu kỳ", selection: $selectedMonths) {
+                            Text("Gói 1 tháng").tag(Int32(1))
+                            Text("Gói 12 tháng (-20%)").tag(Int32(12))
+                        }
+                        .pickerStyle(.segmented)
+
                         if !vipFeedback.isEmpty {
                             Text(vipFeedback)
                                 .font(.footnote.bold())
@@ -902,6 +918,8 @@ struct OrdersWalletScreenView: View {
                         ForEach(vipPlans, id: \.id) { plan in
                             let isOwned = currentTier == plan.id
                             let isLower = plan.rank < curRank
+                            let activePrice = selectedMonths == 12 ? plan.p12 : plan.p1
+                            let priceLabel = activePrice == 0 ? "0 Coin (Miễn phí)" : "\(activePrice) Coin / \(durText)"
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     HStack(spacing: 4) {
@@ -912,25 +930,25 @@ struct OrdersWalletScreenView: View {
                                         }
                                     }
                                     Spacer()
-                                    Text(plan.label)
+                                    Text(priceLabel)
                                         .font(.caption.bold())
-                                        .foregroundColor(plan.price == 0 ? .secondary : .orange)
+                                        .foregroundColor(activePrice == 0 ? .secondary : .orange)
                                 }
                                 Text(plan.desc).font(.caption).foregroundColor(.secondary)
                                 Button(action: {
-                                    store.purchaseMembershipPlan(targetTier: plan.id) { _, msg in
+                                    store.purchaseMembershipPlan(targetTier: plan.id, durationMonths: selectedMonths) { _, msg in
                                         vipFeedback = msg
                                     }
                                 }) {
-                                    Text(isOwned ? "Đang sử dụng" : (isLower ? "Đã vượt cấp" : (plan.price == 0 ? "Kích hoạt sẵn" : "Mua gói \(plan.id) (\(plan.label))")))
+                                    Text(isLower ? "Đã vượt cấp" : (activePrice == 0 ? "Kích hoạt sẵn (0 Coin)" : (isOwned ? "Gia hạn \(plan.id) (\(durText))" : "Mua gói \(plan.id) (\(priceLabel))")))
                                         .font(.subheadline.bold())
                                         .frame(maxWidth: .infinity)
                                         .padding(10)
-                                        .background((isOwned || isLower || plan.price == 0) ? Color.gray.opacity(0.25) : Color.blue)
-                                        .foregroundColor((isOwned || isLower || plan.price == 0) ? .secondary : .white)
+                                        .background((isLower || activePrice == 0) ? Color.gray.opacity(0.25) : Color.blue)
+                                        .foregroundColor((isLower || activePrice == 0) ? .secondary : .white)
                                         .cornerRadius(10)
                                 }
-                                .disabled(isOwned || isLower || plan.price == 0)
+                                .disabled(isLower || activePrice == 0)
                             }
                             .padding(14)
                             .background(Color(UIColor.systemBackground))
@@ -1522,15 +1540,29 @@ struct AdminPanelScreenView: View {
             }
             Section(header: Text("Quản lý người dùng (\(store.allUsers.count))")) {
                 ForEach(store.allUsers) { u in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text("\(u.displayName) (@\(u.username))").font(.subheadline.bold())
-                            Text("Role: \(u.role) • \(u.isBanned ? "Bị khoá" : "Hoạt động")")
-                                .font(.caption).foregroundColor(u.isBanned ? .red : .secondary)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 4) {
+                                    Text(u.displayName).font(.subheadline.bold())
+                                    MembershipBadgeView(tier: u.membershipTier)
+                                    if u.isVerified || u.membershipTier != "FREE" {
+                                        Image(systemName: "checkmark.seal.fill").foregroundColor(.blue).font(.caption)
+                                    }
+                                }
+                                Text("@\(u.username) • \(u.role) • \(u.isBanned ? "Bị khoá" : "Hoạt động")")
+                                    .font(.caption).foregroundColor(u.isBanned ? .red : .secondary)
+                            }
+                            Spacer()
+                            Menu("Đổi gói") {
+                                ForEach(["FREE", "PLUS", "PRO", "ULTRA", "ULTIMATE"], id: \.self) { t in
+                                    Button(t) { store.adminSetUserMembershipTier(u, tier: t) }
+                                }
+                            }
+                            .font(.caption.bold())
+                            Button(u.isBanned ? "Mở khoá" : "Khoá") { store.toggleBanUser(u) }
+                                .font(.caption).foregroundColor(.red)
                         }
-                        Spacer()
-                        Button(u.isVerified ? "Bỏ tích" : "Tích xanh") { store.toggleVerifyUser(u) }.font(.caption)
-                        Button(u.isBanned ? "Mở khoá" : "Khoá") { store.toggleBanUser(u) }.font(.caption).foregroundColor(.red)
                     }
                 }
             }

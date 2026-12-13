@@ -1992,8 +1992,8 @@ private fun TransferMoneyTab(
 
 private data class VipPlanUi(
     val id: String,
-    val priceCoin: Long,
-    val priceLabel: String,
+    val priceMonth1: Long,
+    val priceMonth12: Long,
     val rank: Int,
     val grantsVerified: Boolean,
     val description: String
@@ -2016,16 +2016,17 @@ private fun MembershipPlansTab(
         "ULTIMATE" -> 4
         else -> 0
     }
+    var selectedMonths by remember { mutableIntStateOf(1) }
     var busyTier by remember { mutableStateOf<String?>(null) }
     var feedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     val plans = remember {
         listOf(
-            VipPlanUi("FREE", 0L, "0 Coin (Miễn phí)", 0, false, "Kích hoạt sẵn • Bảng hiệu xám cạnh tên"),
-            VipPlanUi("PLUS", 200_000L, "200,000 Coin", 1, true, "Bảng hiệu xanh lá nổi bật + Kích hoạt Tick xanh"),
-            VipPlanUi("PRO", 500_000L, "500,000 Coin", 2, true, "Bảng hiệu Gradient Xanh Lam-Ngọc + Kích hoạt Tick xanh"),
-            VipPlanUi("ULTRA", 1_000_000L, "1,000,000 Coin", 3, true, "Bảng hiệu Gradient Tím-Hồng rực rỡ + Kích hoạt Tick xanh"),
-            VipPlanUi("ULTIMATE", 2_000_000L, "2,000,000 Coin", 4, true, "Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Kích hoạt Tick xanh")
+            VipPlanUi("FREE", 0L, 0L, 0, false, "Kích hoạt sẵn (0 Coin) • Bảng hiệu xám cạnh tên"),
+            VipPlanUi("PLUS", 200_000L, 1_920_000L, 1, true, "Bảng hiệu xanh lá nổi bật + Kích hoạt Tick xanh"),
+            VipPlanUi("PRO", 500_000L, 4_800_000L, 2, true, "Bảng hiệu Gradient Xanh Lam-Ngọc + Kích hoạt Tick xanh"),
+            VipPlanUi("ULTRA", 1_000_000L, 9_600_000L, 3, true, "Bảng hiệu Gradient Tím-Hồng rực rỡ + Kích hoạt Tick xanh"),
+            VipPlanUi("ULTIMATE", 2_000_000L, 19_200_000L, 4, true, "Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Kích hoạt Tick xanh")
         )
     }
 
@@ -2039,7 +2040,7 @@ private fun MembershipPlansTab(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Gói thành viên hiện tại của bạn", fontSize = 12.sp, color = Color(0xFF64748B))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(currentUser.displayName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
@@ -2055,6 +2056,21 @@ private fun MembershipPlansTab(
                         fontWeight = FontWeight.Bold,
                         color = EmeraldPrimary
                     )
+                    // Bộ chọn chu kỳ 1 tháng / 12 tháng (-20%)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(
+                            selected = selectedMonths == 1,
+                            onClick = { selectedMonths = 1 },
+                            label = { Text("Gói 1 tháng", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = selectedMonths == 12,
+                            onClick = { selectedMonths = 12 },
+                            label = { Text("Gói 12 tháng (-20%)", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -2080,7 +2096,10 @@ private fun MembershipPlansTab(
         items(plans, key = { it.id }) { plan ->
             val isOwned = normalizedCurrent == plan.id
             val isLower = plan.rank < currentRank
-            val canBuy = !isOwned && !isLower && plan.priceCoin > 0L && !isRestricted && busyTier == null
+            val activePrice = if (selectedMonths == 12) plan.priceMonth12 else plan.priceMonth1
+            val durationText = if (selectedMonths == 12) "12 tháng" else "1 tháng"
+            val priceLabel = if (activePrice == 0L) "0 Coin (Miễn phí)" else "${WalletRepository.formatVnd(activePrice)} / $durationText"
+            val canBuy = !isLower && plan.priceMonth1 > 0L && !isRestricted && busyTier == null
 
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -2098,10 +2117,10 @@ private fun MembershipPlansTab(
                             )
                         }
                         Text(
-                            text = plan.priceLabel,
+                            text = priceLabel,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.5.sp,
-                            color = if (plan.priceCoin == 0L) Color(0xFF64748B) else AmberAccent
+                            fontSize = 12.5.sp,
+                            color = if (activePrice == 0L) Color(0xFF64748B) else AmberAccent
                         )
                     }
                     Text(plan.description, fontSize = 12.sp, color = Color(0xFF64748B))
@@ -2114,9 +2133,10 @@ private fun MembershipPlansTab(
                                 WalletRepository.purchaseMembershipPlan(
                                     buyer = currentUser,
                                     currentTier = normalizedCurrent,
-                                    targetTier = plan.id
+                                    targetTier = plan.id,
+                                    durationMonths = selectedMonths
                                 ).onSuccess {
-                                    val msg = "Chúc mừng! Đã kích hoạt gói ${plan.id} + Tick xanh!"
+                                    val msg = "Chúc mừng! Đã kích hoạt gói ${plan.id} ($durationText) + Tick xanh!"
                                     feedback = true to msg
                                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                 }.onFailure { err ->
@@ -2133,10 +2153,10 @@ private fun MembershipPlansTab(
                     ) {
                         val btnText = when {
                             busyTier == plan.id -> "Đang xử lý..."
-                            isOwned -> "Đang sử dụng"
                             isLower -> "Đã vượt cấp"
-                            plan.priceCoin == 0L -> "Kích hoạt sẵn"
-                            else -> "Mua gói ${plan.id} (${plan.priceLabel})"
+                            plan.priceMonth1 == 0L -> "Kích hoạt sẵn (0 Coin)"
+                            isOwned -> "Gia hạn ${plan.id} ($durationText)"
+                            else -> "Mua gói ${plan.id} ($priceLabel)"
                         }
                         Text(btnText, fontWeight = FontWeight.Bold)
                     }

@@ -20,6 +20,7 @@ enum RustBridge {
         username: String,
         currentTier: String,
         targetTier: String,
+        durationMonths: Int32 = 1,
         currentBalance: Double,
         nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
     ) -> String {
@@ -27,7 +28,7 @@ enum RustBridge {
             username.withCString { uPtr in
                 currentTier.withCString { cPtr in
                     targetTier.withCString { tPtr in
-                        takeString(rust_plan_membership_purchase(uidPtr, uPtr, cPtr, tPtr, currentBalance, nowMs))
+                        takeString(rust_plan_membership_purchase(uidPtr, uPtr, cPtr, tPtr, durationMonths, currentBalance, nowMs))
                     }
                 }
             }

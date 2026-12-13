@@ -199,6 +199,7 @@ mod android_jni {
         username: JString,
         current_tier: JString,
         target_tier: JString,
+        duration_months: jint,
         current_balance: jdouble,
         now_ms: jlong,
     ) -> jstring {
@@ -206,7 +207,7 @@ mod android_jni {
         let uname = jstr(&mut env, &username);
         let ctier = jstr(&mut env, &current_tier);
         let ttier = jstr(&mut env, &target_tier);
-        out_str(&env, wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, current_balance, now_ms))
+        out_str(&env, wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, duration_months, current_balance, now_ms))
     }
 
     // --- Games: Đỏ Đen & Tiến Lên ---
@@ -477,11 +478,12 @@ mod native_ffi {
         username: *const c_char,
         current_tier: *const c_char,
         target_tier: *const c_char,
+        duration_months: i32,
         current_balance: f64,
         now_ms: i64,
     ) -> *mut c_char {
         let (uid, uname, ctier, ttier) = (cstr(user_id), cstr(username), cstr(current_tier), cstr(target_tier));
-        let out = catch_unwind(|| wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, current_balance, now_ms))
+        let out = catch_unwind(|| wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, duration_months, current_balance, now_ms))
             .unwrap_or_else(|_| "{\"ok\":false,\"error\":\"Rust panic\"}".to_string());
         ret_str(out)
     }

@@ -666,7 +666,11 @@ fun AdminDashboardScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                VerifiedBadgeIcon(isVerified = isVerified, size = 15.dp)
+                                VerifiedBadgeIcon(
+                                    isVerified = isVerified,
+                                    size = 15.dp,
+                                    membershipTier = user.membershipTier
+                                )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
@@ -731,6 +735,29 @@ fun AdminDashboardScreen(
                     }
 
                     if (isFullAdmin) {
+                        // Admin chỉnh gói VIP cho thành viên (FREE / PLUS / PRO / ULTRA / ULTIMATE)
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                        ) {
+                            items(listOf("FREE", "PLUS", "PRO", "ULTRA", "ULTIMATE")) { tierOpt ->
+                                val isCurTier = user.membershipTier.equals(tierOpt, ignoreCase = true)
+                                FilterChip(
+                                    selected = isCurTier,
+                                    onClick = {
+                                        if (!isCurTier) {
+                                            scope.launch {
+                                                WalletRepository.adminSetUserMembershipTier(user.id, tierOpt)
+                                                    .onSuccess {
+                                                        Toast.makeText(context, "Đã đổi gói của ${user.displayName} thành $tierOpt", Toast.LENGTH_SHORT).show()
+                                                    }
+                                            }
+                                        }
+                                    },
+                                    label = { Text(tierOpt, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)

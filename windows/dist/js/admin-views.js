@@ -139,6 +139,12 @@ function buildAdminSystemTab(state, helpers, isFullAdmin) {
           ${isFullAdmin ? `
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
               <button class="btn btn-outline btn-xs" style="color:#38bdf8;" data-adm-verify="${esc(u.id)}">✓ ${isVer ? "Gỡ tích xanh" : "Cấp tích xanh"}</button>
+              <select class="input" style="width:auto;padding:2px 6px;font-size:11px;height:28px;" data-adm-set-vip="${esc(u.id)}">
+                ${["FREE", "PLUS", "PRO", "ULTRA", "ULTIMATE"].map((t) => {
+                  const curT = String(state.userMeta[u.id]?.membershipTier || u.membershipTier || "FREE").toUpperCase();
+                  return `<option value="${t}" ${curT === t ? "selected" : ""}>Gói: ${t}</option>`;
+                }).join("")}
+              </select>
               <button class="btn btn-outline btn-xs" style="color:#34d399;" data-adm-wallet="${esc(u.id)}">💰 Ví tiền (+/-)</button>
             </div>
             ${u.id !== me.id ? `
@@ -568,28 +574,40 @@ export function buildOrdersOverlayHtml(state, helpers) {
     const curTier = String(state.userMeta[me.id]?.membershipTier || me.membershipTier || "FREE").toUpperCase();
     const rankMap = { FREE: 0, PLUS: 1, PRO: 2, ULTRA: 3, ULTIMATE: 4 };
     const curRank = rankMap[curTier] ?? 0;
+    const months = state.vipMonths === 12 ? 12 : 1;
+    const periodLabel = months === 12 ? "12 tháng" : "1 tháng";
     const plans = [
-      { id: "FREE", price: 0, label: "0 Coin (Miễn phí)", rank: 0, desc: "Kích hoạt sẵn • Bảng hiệu xám cạnh tên" },
-      { id: "PLUS", price: 200000, label: "200,000 Coin", rank: 1, desc: "Bảng hiệu xanh lá nổi bật + Kích hoạt Tick xanh" },
-      { id: "PRO", price: 500000, label: "500,000 Coin", rank: 2, desc: "Bảng hiệu Gradient Xanh Lam-Ngọc + Kích hoạt Tick xanh" },
-      { id: "ULTRA", price: 1000000, label: "1,000,000 Coin", rank: 3, desc: "Bảng hiệu Gradient Tím-Hồng rực rỡ + Kích hoạt Tick xanh" },
-      { id: "ULTIMATE", price: 2000000, label: "2,000,000 Coin", rank: 4, desc: "Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Kích hoạt Tick xanh" }
+      { id: "FREE", p1: 0, p12: 0, rank: 0, desc: "Kích hoạt sẵn • Bảng hiệu xám cạnh tên" },
+      { id: "PLUS", p1: 200000, p12: 1920000, rank: 1, desc: "Bảng hiệu xanh lá nổi bật + Kích hoạt Tick xanh" },
+      { id: "PRO", p1: 500000, p12: 4800000, rank: 2, desc: "Bảng hiệu Gradient Xanh Lam-Ngọc + Kích hoạt Tick xanh" },
+      { id: "ULTRA", p1: 1000000, p12: 9600000, rank: 3, desc: "Bảng hiệu Gradient Tím-Hồng rực rỡ + Kích hoạt Tick xanh" },
+      { id: "ULTIMATE", p1: 2000000, p12: 19200000, rank: 4, desc: "Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Kích hoạt Tick xanh" }
     ];
     body = `
       <div class="card card-pad" style="margin-bottom:10px;">
         <div style="font-size:12px;color:var(--text-muted);">Gói thành viên hiện tại của bạn</div>
         <div style="font-size:16px;font-weight:800;margin-top:4px;">${esc(me.displayName)}<span class="vip-badge vip-${curTier}">${curTier}</span>${curRank >= 1 ? `<span class="material-symbols-rounded verified-icon">verified</span>` : ""}</div>
       </div>
+      <div class="chips-row" style="margin-bottom:10px;">
+        <button class="chip ${months === 1 ? "active" : ""}" data-vip-months="1">Gói 1 tháng</button>
+        <button class="chip ${months === 12 ? "active" : ""}" data-vip-months="12">Gói 12 tháng (-20%)</button>
+      </div>
       ${plans.map((p) => {
+        const price = months === 12 ? p.p12 : p.p1;
+        const priceLabel = price === 0 ? "0 Coin (Miễn phí)" : `${Number(price).toLocaleString("vi-VN")} Coin / ${periodLabel}`;
         const isOwned = curTier === p.id;
         const isLower = p.rank < curRank;
-        const disabled = isOwned || isLower || p.price === 0;
-        const btnLabel = isOwned ? "Đang sử dụng" : (isLower ? "Đã vượt cấp" : (p.price === 0 ? "Kích hoạt sẵn" : `Mua gói ${p.id} (${p.label})`));
+        const disabled = isLower || p.p1 === 0;
+        const btnLabel = p.p1 === 0
+          ? "Kích hoạt sẵn"
+          : (isLower
+            ? "Đã vượt cấp"
+            : (isOwned ? `Gia hạn ${p.id} (${periodLabel})` : `Mua gói ${p.id} (${priceLabel})`));
         return `
           <div class="card card-pad" style="margin-bottom:10px;${isOwned ? "border:1.5px solid var(--primary);" : ""}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div style="font-weight:700;font-size:14px;">${esc(me.displayName)}<span class="vip-badge vip-${p.id}">${p.id}</span>${p.rank >= 1 ? `<span class="material-symbols-rounded verified-icon">verified</span>` : ""}</div>
-              <strong style="color:${p.price === 0 ? "var(--text-muted)" : "var(--amber)"};">${p.label}</strong>
+              <strong style="color:${price === 0 ? "var(--text-muted)" : "var(--amber)"};">${priceLabel}</strong>
             </div>
             <div style="font-size:12px;color:var(--text-muted);margin:6px 0 10px;">${p.desc}</div>
             <button class="btn ${disabled ? "btn-soft" : "btn-primary"}" style="width:100%;" data-buy-vip="${p.id}" ${disabled ? "disabled" : ""}>${btnLabel}</button>

@@ -1021,12 +1021,13 @@ export async function createPageAd(user, page, { headline, bodyText, budgetVnd, 
   });
 }
 
-export async function purchaseMembershipPlan(user, currentTier, targetTier) {
+export async function purchaseMembershipPlan(user, currentTier, targetTier, durationMonths = 1) {
   const firestore = getDb();
   const wRef = doc(firestore, "user_wallets", user.id);
   const wSnap = await getDoc(wRef);
   const w = wSnap.exists() ? wSnap.data() : { balanceVnd: 0, debtVnd: 0 };
   const bal = Number(w.balanceVnd ?? w.balance ?? 0);
+  const months = Number(durationMonths) >= 12 ? 12 : 1;
   const now = Date.now();
 
   let plan = null;
@@ -1038,6 +1039,7 @@ export async function purchaseMembershipPlan(user, currentTier, targetTier) {
         username: user.username || "",
         currentTier: currentTier || "FREE",
         targetTier,
+        durationMonths: months,
         currentBalance: bal,
         nowMs: now
       });
@@ -1047,11 +1049,19 @@ export async function purchaseMembershipPlan(user, currentTier, targetTier) {
 
   if (!plan) {
     const clean = String(targetTier || "FREE").toUpperCase();
-    const prices = { FREE: 0, PLUS: 200000, PRO: 500000, ULTRA: 1000000, ULTIMATE: 2000000 };
-    const price = prices[clean] ?? 0;
-    if (price <= 0) throw new Error("Gói FREE đã được kích hoạt sẵn miễn phí.");
-    if (bal < price) throw new Error(`Số dư không đủ! Cần ${price.toLocaleString("vi-VN")} Coin để mua gói ${clean}.`);
-    plan = { ok: true, targetTier: clean, priceCoin: price, newBalance: bal - price, grantsVerified: true };
+    const monthly = { FREE: 0, PLUS: 200000, PRO: 500000, ULTRA: 1000000, ULTIMATE: 2000000 }[clean] ?? 0;
+    const price = months === 12 ? Math.floor(monthly * 12 * 0.8) : monthly;
+    if (price <= 0) throw new Error("Gói FREE đã được kích hoạt sẵn miễn phí (0 Coin).");
+    if (bal < price) throw new Error(`Số dư không đủ! Cần ${price.toLocaleString("vi-VN")} Coin để mua gói ${clean} (${months} tháng).`);
+    plan = {
+      ok: true,
+      targetTier: clean,
+      durationMonths: months,
+      expiresAtMs: now + (months === 12 ? 365 : 30) * 86400000,
+      priceCoin: price,
+      newBalance: bal - price,
+      grantsVerified: true
+    };
   }
   if (!plan.ok) throw new Error(plan.error || "Không thể mua gói này.");
 
@@ -1059,12 +1069,24 @@ export async function purchaseMembershipPlan(user, currentTier, targetTier) {
   const priceCoin = Number(plan.priceCoin);
   const cleanTier = plan.targetTier;
   const grantsVerified = Boolean(plan.grantsVerified);
+  const expiresAtMs = Number(plan.expiresAtMs || (now + (months === 12 ? 365 : 30) * 86400000));
+  const durLabel = months === 12 ? "12 tháng" : "1 tháng";
 
   await setDoc(wRef, { userId: user.id, balanceVnd: newBal, balance: newBal, updatedAt: now }, { merge: true });
-  await setDoc(doc(firestore, "users", user.id), { membershipTier: cleanTier, isVerified: grantsVerified }, { merge: true });
-  await setDoc(doc(firestore, "user_social_meta", user.id), { userId: user.id, membershipTier: cleanTier, isVerified: grantsVerified }, { merge: true });
-  await recordTx(user.id, "DEBIT", priceCoin, newBal, Number(w.debtVnd || 0), `Mua gói thành viên ${cleanTier}`, `Kích hoạt bảng hiệu ${cleanTier} + Tick xanh`, user.displayName);
-  return { tier: cleanTier, newBalance: newBal };
+  await setDoc(doc(firestore, "users", user.id), { membershipTier: cleanTier, membershipDurationMonths: months, membershipExpiresAt: expiresAtMs, isVerified: grantsVerified }, { merge: true });
+  await setDoc(doc(firestore, "user_social_meta", user.id), { userId: user.id, membershipTier: cleanTier, membershipDurationMonths: months, membershipExpiresAt: expiresAtMs, isVerified: grantsVerified }, { merge: true });
+  await recordTx(user.id, "DEBIT", priceCoin, newBal, Number(w.debtVnd || 0), `Mua gói ${cleanTier} (${durLabel})`, `Kích hoạt bảng hiệu ${cleanTier} + Tick xanh (${durLabel})`, user.displayName);
+  return { tier: cleanTier, newBalance: newBal, durationMonths: months };
+}
+
+export async function adminSetUserMembershipTier(targetUserId, targetTier) {
+  const firestore = getDb();
+  const clean = ["FREE", "PLUS", "PRO", "ULTRA", "ULTIMATE"].includes(String(targetTier || "").toUpperCase())
+    ? String(targetTier).toUpperCase()
+    : "FREE";
+  const grantsVerified = clean !== "FREE";
+  await setDoc(doc(firestore, "users", targetUserId), { membershipTier: clean, isVerified: grantsVerified, membershipUpdatedAt: Date.now() }, { merge: true });
+  await setDoc(doc(firestore, "user_social_meta", targetUserId), { userId: targetUserId, membershipTier: clean, isVerified: grantsVerified }, { merge: true });
 }
 
 

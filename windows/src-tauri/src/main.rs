@@ -185,10 +185,11 @@ fn plan_membership_purchase_rust(
     username: String,
     current_tier: String,
     target_tier: String,
+    duration_months: i32,
     current_balance: f64,
     now_ms: i64,
 ) -> String {
-    wallet::plan_membership_purchase(&user_id, &username, &current_tier, &target_tier, current_balance, now_ms)
+    wallet::plan_membership_purchase(&user_id, &username, &current_tier, &target_tier, duration_months, current_balance, now_ms)
 }
 
 fn main() {

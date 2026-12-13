@@ -24,7 +24,7 @@ object RustCoreBridge {
     private external fun nativeValidateRegister(username: String, displayName: String, email: String, password: String, requireEmail: Boolean): String
     private external fun nativePlanCoinTransfer(senderId: String, senderName: String, senderBalance: Double, targetId: String, targetName: String, amount: Double, note: String, nowMs: Long): String
     private external fun nativeGetMembershipPlans(): String
-    private external fun nativePlanMembershipPurchase(userId: String, username: String, currentTier: String, targetTier: String, currentBalance: Double, nowMs: Long): String
+    private external fun nativePlanMembershipPurchase(userId: String, username: String, currentTier: String, targetTier: String, durationMonths: Int, currentBalance: Double, nowMs: Long): String
     private external fun nativeDoDenRoundState(nowMs: Long): String
     private external fun nativeDoDenSettleBet(betSide: String, betAmount: Double, d1: Int, d2: Int, d3: Int, playerName: String): String
     private external fun nativeTienLenDealHands(numPlayers: Int, seedMs: Long): String
@@ -113,10 +113,11 @@ object RustCoreBridge {
         username: String,
         currentTier: String,
         targetTier: String,
+        durationMonths: Int = 1,
         currentBalance: Double,
         nowMs: Long = System.currentTimeMillis()
     ): String? =
         if (loaded) runCatching {
-            nativePlanMembershipPurchase(userId, username, currentTier, targetTier, currentBalance, nowMs)
+            nativePlanMembershipPurchase(userId, username, currentTier, targetTier, durationMonths, currentBalance, nowMs)
         }.getOrNull() else null
 }

@@ -116,15 +116,15 @@ Toàn bộ thông tin nhạy cảm (App ID, Project ID, Package ID, API Key, SMT
 
 ## Gói thành viên VIP (trong mục Đơn hàng và thanh toán)
 
-Mỗi tài khoản hiển thị bảng hiệu gói ngay cạnh tên theo định dạng **`Tên | [BẢNG HIỆU] | ✓ Tick xanh`** trên cả Android, iOS và Windows (logic xác thực & tính giá tập trung trong `rust-core/src/wallet.rs`):
+Mỗi tài khoản hiển thị bảng hiệu gói ngay cạnh tên theo định dạng **`Tên | [BẢNG HIỆU] | ✓ Tick xanh`** trên cả **Bảng tin, Bình luận, Trang cá nhân, Chat (Chat Chung, Chat Riêng, Nhóm Chat, Voice)** và **Control Panel** trên cả 3 nền tảng Android, iOS và Windows (toàn bộ logic xác thực & tính giá 1 tháng / 12 tháng tập trung trong `rust-core/src/wallet.rs`). Quản trị viên (`ADMIN`) cũng có thể chỉnh sửa trực tiếp gói thành viên của bất kỳ tài khoản nào trong **Control Panel**.
 
-| Gói | Giá | Bảng hiệu cạnh tên | Quyền lợi Tick xanh |
-| :--- | :--- | :--- | :--- |
-| **FREE** | `0 Coin` (kích hoạt sẵn) | Nền xám (`#64748B → #94A3B8`) | Không |
-| **PLUS** | `200,000 Coin` | Nền xanh lá (`#16A34A → #22C55E`) | ✅ Tự động kích hoạt |
-| **PRO** | `500,000 Coin` | Gradient Xanh Lam–Ngọc (`#2563EB → #06B6D4`) | ✅ Tự động kích hoạt |
-| **ULTRA** | `1,000,000 Coin` | Gradient Tím–Hồng rực rỡ (`#7C3AED → #EC4899 → #F43F5E`) | ✅ Tự động kích hoạt |
-| **ULTIMATE** | `2,000,000 Coin` | Gradient Đa sắc Hoàng Kim viền vàng (`#F59E0B → #EF4444 → #A855F7 → #06B6D4`) | ✅ Tự động kích hoạt |
+| Gói | Giá 1 tháng | Giá 12 tháng (-20%) | Bảng hiệu cạnh tên | Quyền lợi Tick xanh |
+| :--- | :--- | :--- | :--- | :--- |
+| **FREE** | `0 Coin` (kích hoạt sẵn) | `0 Coin` (kích hoạt sẵn) | Nền xám (`#64748B → #94A3B8`) | Không |
+| **PLUS** | `200,000 Coin` | `1,920,000 Coin` | Nền xanh lá (`#16A34A → #22C55E`) | ✅ Tự động kích hoạt |
+| **PRO** | `500,000 Coin` | `4,800,000 Coin` | Gradient Xanh Lam–Ngọc (`#2563EB → #06B6D4`) | ✅ Tự động kích hoạt |
+| **ULTRA** | `1,000,000 Coin` | `9,600,000 Coin` | Gradient Tím–Hồng rực rỡ (`#7C3AED → #EC4899 → #F43F5E`) | ✅ Tự động kích hoạt |
+| **ULTIMATE** | `2,000,000 Coin` | `19,200,000 Coin` | Gradient Đa sắc Hoàng Kim viền vàng (`#F59E0B → #EF4444 → #A855F7 → #06B6D4`) | ✅ Tự động kích hoạt |
 
 ---
 
