@@ -14,7 +14,7 @@ pub struct UserSession {
 #[derive(Clone, Debug)]
 pub struct DoDenBet {
     pub round_id: i64,
-    pub side: String, // "TAI" or "XIU"
+    pub side: String,
     pub amount: i64,
     pub settled: bool,
     pub won: bool,
@@ -26,6 +26,7 @@ pub struct DoDenBet {
 pub struct AppState {
     pub user: Option<UserSession>,
     pub flash: Option<(bool, String)>,
+    pub dark_mode: bool,
     pub pending_reg_email: String,
     pub pending_reg_user: String,
     pub pending_reg_name: String,
@@ -41,6 +42,18 @@ pub fn state() -> &'static RwLock<AppState> {
 
 pub fn current_user() -> Option<UserSession> {
     state().read().ok().and_then(|s| s.user.clone())
+}
+
+pub fn is_dark_mode() -> bool {
+    state().read().map(|s| s.dark_mode).unwrap_or(false)
+}
+
+pub fn toggle_dark_mode() -> bool {
+    if let Ok(mut s) = state().write() {
+        s.dark_mode = !s.dark_mode;
+        return s.dark_mode;
+    }
+    false
 }
 
 pub fn set_flash(ok: bool, msg: impl Into<String>) {

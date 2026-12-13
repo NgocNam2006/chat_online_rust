@@ -28,13 +28,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.parseColor("#0F172A"));
-        getWindow().setNavigationBarColor(Color.parseColor("#0F172A"));
+        getWindow().setStatusBarColor(Color.parseColor("#1877F2"));
+        getWindow().setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
         int port = startRustEngine();
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0F172A"));
+        webView.setBackgroundColor(Color.parseColor("#F0F2F5"));
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);

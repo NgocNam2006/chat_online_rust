@@ -171,6 +171,65 @@ pub fn transfer_coin(
     ))
 }
 
+pub fn redeem_voucher(uid: &str, uname: &str, raw_code: &str) -> Result<String, String> {
+    if uid == "guest_rust" || uid.is_empty() {
+        return Err("Tài khoản Khách không thể nhập Voucher!".to_string());
+    }
+    let code = raw_code.trim().to_ascii_uppercase();
+    if code.is_empty() {
+        return Err("Vui lòng nhập mã Voucher!".to_string());
+    }
+    let v = fs::get_doc(&format!("vouchers/{}", code))?
+        .ok_or_else(|| format!("Mã Voucher '{}' không tồn tại!", code))?;
+    if !fs::bool_field(&v, "isActive") {
+        return Err("Mã Voucher này đã hết hiệu lực!".to_string());
+    }
+    let mut used_by = fs::str_vec_field(&v, "usedByUserIds");
+    if used_by.contains(&uid.to_string()) {
+        return Err("Bạn đã sử dụng mã Voucher này rồi!".to_string());
+    }
+    let max_uses = fs::i64_field(&v, "maxUses");
+    if max_uses > 0 && (used_by.len() as i64) >= max_uses {
+        return Err("Mã Voucher này đã hết lượt sử dụng!".to_string());
+    }
+    let val = fs::i64_field(&v, "value").max(0);
+    used_by.push(uid.to_string());
+    fs::patch_doc(&format!("vouchers/{}", code), json!({ "usedByUserIds": used_by }))?;
+    if val > 0 {
+        adjust_balance(
+            uid,
+            val,
+            "VOUCHER",
+            &format!("Nhập mã Voucher {}", code),
+            fs::str_field(&v, "description"),
+            uname,
+        )?;
+    }
+    Ok(format!("Áp dụng Voucher '{}' thành công (+{})!", code, format_coin(val)))
+}
+
+pub fn create_voucher(admin_name: &str, code: &str, value: i64, max_uses: i64, desc: &str) -> Result<String, String> {
+    let clean = code.trim().to_ascii_uppercase();
+    if clean.len() < 3 {
+        return Err("Mã Voucher tối thiểu 3 ký tự!".to_string());
+    }
+    fs::set_doc(
+        &format!("vouchers/{}", clean),
+        json!({
+            "code": clean,
+            "type": "COIN",
+            "value": value.max(1000),
+            "maxUses": max_uses.max(1),
+            "usedByUserIds": [],
+            "isActive": true,
+            "description": if desc.trim().is_empty() { "Quà tặng từ Quản trị viên" } else { desc.trim() },
+            "createdBy": admin_name,
+            "createdAt": fs::now_ms()
+        }),
+    )?;
+    Ok(format!("Đã tạo Voucher '{}' trị giá {}!", clean, format_coin(value.max(1000))))
+}
+
 pub fn create_order(
     uid: &str,
     uname: &str,
@@ -280,8 +339,8 @@ pub fn list_my_transactions(uid: &str) -> Vec<Value> {
     rows
 }
 
-pub fn list_my_orders(uid: &str) -> Vec<Value> {
-    let mut rows = fs::query_eq("wallet_orders", "userId", &json!(uid)).unwrap_or_default();
+pub fn list_all_orders() -> Vec<Value> {
+    let mut rows = fs::list_docs("wallet_orders", 40).unwrap_or_default();
     rows.sort_by(|a, b| fs::i64_field(b, "timestamp").cmp(&fs::i64_field(a, "timestamp")));
     rows
 }

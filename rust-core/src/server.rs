@@ -2,7 +2,7 @@ use crate::auth;
 use crate::games;
 use crate::security;
 use crate::social;
-use crate::state::{current_user, set_flash, state};
+use crate::state::{current_user, set_flash, state, toggle_dark_mode};
 use crate::ui;
 use crate::wallet;
 use std::collections::HashMap;
@@ -93,7 +93,6 @@ fn handle_request(
             .with_header(header("Content-Type", "image/png"));
     }
 
-    // Auth POST actions (public)
     if method == Method::Post {
         match path {
             "/action/send-otp" => {
@@ -114,23 +113,18 @@ fn handle_request(
                     Ok(()) => set_flash(true, format!("Đã gửi mã OTP 6 số tới {}!", email)),
                     Err(e) => set_flash(false, e),
                 }
-                return redirect(if purpose == "forgot" {
-                    "/auth?tab=forgot"
-                } else {
-                    "/auth?tab=register"
-                });
+                return redirect(if purpose == "forgot" { "/auth?tab=forgot" } else { "/auth?tab=register" });
             }
             "/action/register" => {
-                let res = auth::register_user(
+                match auth::register_user(
                     get_str(form, "username"),
                     get_str(form, "displayName"),
                     get_str(form, "email"),
                     get_str(form, "password"),
                     get_str(form, "otp"),
-                );
-                match res {
+                ) {
                     Ok(u) => {
-                        set_flash(true, format!("Chào mừng {} đến với Chat Online Rust!", u.display_name));
+                        set_flash(true, format!("Chào mừng {} đến với Chat Online!", u.display_name));
                         return redirect("/feed");
                     }
                     Err(e) => {
@@ -142,7 +136,7 @@ fn handle_request(
             "/action/login" => {
                 match auth::login_user(get_str(form, "username"), get_str(form, "password")) {
                     Ok(u) => {
-                        set_flash(true, format!("Đăng nhập thành công! Xin chào {}", u.display_name));
+                        set_flash(true, format!("Xin chào {}!", u.display_name));
                         return redirect("/feed");
                     }
                     Err(e) => {
@@ -157,11 +151,7 @@ fn handle_request(
                 return redirect("/feed");
             }
             "/action/reset-password" => {
-                match auth::reset_password(
-                    get_str(form, "email"),
-                    get_str(form, "otp"),
-                    get_str(form, "password"),
-                ) {
+                match auth::reset_password(get_str(form, "email"), get_str(form, "otp"), get_str(form, "password")) {
                     Ok(()) => {
                         set_flash(true, "Đổi mật khẩu thành công! Hãy đăng nhập lại.");
                         return redirect("/auth?tab=login");
@@ -188,9 +178,21 @@ fn handle_request(
 
     if method == Method::Post {
         match path {
+            "/action/toggle-theme" => {
+                let dark = toggle_dark_mode();
+                set_flash(true, if dark { "Đã chuyển sang chế độ Tối!" } else { "Đã chuyển sang chế độ Sáng!" });
+                return redirect("/menu");
+            }
             "/action/create-post" => {
                 match social::create_post(&user, get_str(form, "content"), get_str(form, "imageUrl")) {
                     Ok(()) => set_flash(true, "Đã đăng bài viết mới!"),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/feed");
+            }
+            "/action/comment-post" => {
+                match social::comment_post(&user, get_str(form, "postId"), get_str(form, "content")) {
+                    Ok(()) => set_flash(true, "Đã gửi bình luận!"),
                     Err(e) => set_flash(false, e),
                 }
                 return redirect("/feed");
@@ -203,13 +205,13 @@ fn handle_request(
             }
             "/action/save-post" => {
                 match social::toggle_bookmark_post(&user, get_str(form, "postId")) {
-                    Ok(()) => set_flash(true, "Đã cập nhật danh sách bài viết đã lưu!"),
+                    Ok(()) => set_flash(true, "Đã cập nhật bài viết đã lưu!"),
                     Err(e) => set_flash(false, e),
                 }
                 return redirect("/feed");
             }
             "/action/create-story" => {
-                match social::create_story(&user, get_str(form, "text"), "#2563EB") {
+                match social::create_story(&user, get_str(form, "text"), "#1877F2") {
                     Ok(()) => set_flash(true, "Đã đăng Story 24h!"),
                     Err(e) => set_flash(false, e),
                 }
@@ -217,7 +219,7 @@ fn handle_request(
             }
             "/action/create-reel" => {
                 match social::create_reel(&user, get_str(form, "caption"), get_str(form, "videoUrl")) {
-                    Ok(()) => set_flash(true, "Đã đăng Reel mới!"),
+                    Ok(()) => set_flash(true, "Đã đăng Reels mới!"),
                     Err(e) => set_flash(false, e),
                 }
                 return redirect("/reels");
@@ -226,16 +228,93 @@ fn handle_request(
                 if let Err(e) = social::send_global_chat(&user, get_str(form, "content")) {
                     set_flash(false, e);
                 }
-                return redirect("/chat");
+                return redirect("/chat?sub=global");
+            }
+            "/action/send-private" => {
+                let pid = get_str(form, "partnerId");
+                if let Err(e) = social::send_private_chat(&user, pid, get_str(form, "content")) {
+                    set_flash(false, e);
+                }
+                return redirect(&format!("/chat?sub=private&partner={}", pid));
+            }
+            "/action/create-gc" => {
+                match social::create_group_chat(&user, get_str(form, "name"), "💬") {
+                    Ok(gid) => return redirect(&format!("/chat?sub=group&gc={}", gid)),
+                    Err(e) => {
+                        set_flash(false, e);
+                        return redirect("/chat?sub=group");
+                    }
+                }
+            }
+            "/action/send-gc" => {
+                let gcid = get_str(form, "gcId");
+                if let Err(e) = social::send_group_chat_msg(&user, gcid, get_str(form, "content")) {
+                    set_flash(false, e);
+                }
+                return redirect(&format!("/chat?sub=group&gc={}", gcid));
+            }
+            "/action/friend-add" => {
+                match social::send_friend_request(&user, get_str(form, "toUid")) {
+                    Ok(()) => set_flash(true, "Đã gửi lời mời kết bạn!"),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/notifications");
+            }
+            "/action/friend-respond" => {
+                let acc = get_str(form, "accept") == "1";
+                match social::respond_friend_request(&user, get_str(form, "reqId"), acc) {
+                    Ok(m) => set_flash(true, m),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/notifications");
+            }
+            "/action/update-profile" => {
+                match social::update_profile(
+                    &user,
+                    get_str(form, "displayName"),
+                    get_str(form, "avatarUrl"),
+                    get_str(form, "bio"),
+                    get_str(form, "thoughtNote"),
+                    get_str(form, "gender"),
+                    get_str(form, "birthday"),
+                    get_str(form, "city"),
+                ) {
+                    Ok(()) => set_flash(true, "Đã cập nhật hồ sơ cá nhân!"),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/settings");
+            }
+            "/action/change-password" => {
+                match social::change_password(&user, get_str(form, "oldPass"), get_str(form, "newPass")) {
+                    Ok(()) => set_flash(true, "Đổi mật khẩu thành công!"),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/settings");
+            }
+            "/action/request-verify" => {
+                match social::request_verification(&user, "") {
+                    Ok(()) => set_flash(true, "Đã gửi yêu cầu cấp Tích Xanh tới Quản trị viên!"),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/settings");
+            }
+            "/action/check-update" => {
+                match social::check_github_update() {
+                    Ok(m) => set_flash(true, m),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/settings");
+            }
+            "/action/redeem-voucher" => {
+                match wallet::redeem_voucher(&user.id, &user.display_name, get_str(form, "code")) {
+                    Ok(m) => set_flash(true, m),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/voucher");
             }
             "/action/create-group" => {
-                match social::create_group(
-                    &user,
-                    get_str(form, "name"),
-                    get_str(form, "description"),
-                    get_str(form, "emoji"),
-                ) {
-                    Ok(()) => set_flash(true, "Đã tạo Hội nhóm cộng đồng!"),
+                match social::create_group(&user, get_str(form, "name"), get_str(form, "description"), get_str(form, "emoji")) {
+                    Ok(()) => set_flash(true, "Đã tạo Hội nhóm!"),
                     Err(e) => set_flash(false, e),
                 }
                 return redirect("/groups");
@@ -250,24 +329,14 @@ fn handle_request(
             }
             "/action/group-post" => {
                 let gid = get_str(form, "groupId");
-                match social::create_group_post(
-                    &user,
-                    gid,
-                    get_str(form, "groupName"),
-                    get_str(form, "content"),
-                ) {
+                match social::create_group_post(&user, gid, get_str(form, "groupName"), get_str(form, "content")) {
                     Ok(()) => set_flash(true, "Đã đăng bài vào nhóm!"),
                     Err(e) => set_flash(false, e),
                 }
                 return redirect(&format!("/groups?id={}", gid));
             }
             "/action/create-page" => {
-                match social::create_fanpage(
-                    &user,
-                    get_str(form, "name"),
-                    get_str(form, "category"),
-                    get_str(form, "bio"),
-                ) {
+                match social::create_fanpage(&user, get_str(form, "name"), get_str(form, "category"), get_str(form, "bio")) {
                     Ok(()) => set_flash(true, "Đã tạo Trang mới!"),
                     Err(e) => set_flash(false, e),
                 }
@@ -275,28 +344,15 @@ fn handle_request(
             }
             "/action/create-ad" => {
                 let budget = get_str(form, "budget").parse::<i64>().unwrap_or(20000);
-                match social::create_ad(
-                    &user,
-                    "page_rust",
-                    get_str(form, "pageName"),
-                    get_str(form, "headline"),
-                    get_str(form, "bodyText"),
-                    budget,
-                ) {
-                    Ok(()) => set_flash(true, "Đã khởi chạy chiến dịch quảng cáo!"),
+                match social::create_ad(&user, "page_rust", get_str(form, "pageName"), get_str(form, "headline"), get_str(form, "bodyText"), budget) {
+                    Ok(()) => set_flash(true, "Đã khởi chạy quảng cáo!"),
                     Err(e) => set_flash(false, e),
                 }
                 return redirect("/pages");
             }
             "/action/transfer" => {
                 let amt = get_str(form, "amount").parse::<i64>().unwrap_or(0);
-                match wallet::transfer_coin(
-                    &user.id,
-                    &user.display_name,
-                    get_str(form, "toUsername"),
-                    amt,
-                    get_str(form, "note"),
-                ) {
+                match wallet::transfer_coin(&user.id, &user.display_name, get_str(form, "toUsername"), amt, get_str(form, "note")) {
                     Ok(m) => set_flash(true, m),
                     Err(e) => set_flash(false, e),
                 }
@@ -304,14 +360,7 @@ fn handle_request(
             }
             "/action/create-order" => {
                 let amt = get_str(form, "amount").parse::<i64>().unwrap_or(0);
-                match wallet::create_order(
-                    &user.id,
-                    &user.display_name,
-                    get_str(form, "serviceDetail"),
-                    amt,
-                    get_str(form, "paymentMode"),
-                    3,
-                ) {
+                match wallet::create_order(&user.id, &user.display_name, get_str(form, "serviceDetail"), amt, get_str(form, "paymentMode"), 3) {
                     Ok(m) => set_flash(true, m),
                     Err(e) => set_flash(false, e),
                 }
@@ -327,11 +376,7 @@ fn handle_request(
             }
             "/action/doden-bet" => {
                 let allin_side = get_str(form, "allin");
-                let (side, all_in) = if !allin_side.is_empty() {
-                    (allin_side, true)
-                } else {
-                    (get_str(form, "side"), false)
-                };
+                let (side, all_in) = if !allin_side.is_empty() { (allin_side, true) } else { (get_str(form, "side"), false) };
                 let amt = get_str(form, "amount").parse::<i64>().unwrap_or(0);
                 match games::place_doden_bet(&user, side, amt, all_in) {
                     Ok(m) => set_flash(true, m),
@@ -350,10 +395,7 @@ fn handle_request(
                 let bots = get_str(form, "botCount").parse::<i64>().unwrap_or(3);
                 let bet = get_str(form, "betAmount").parse::<i64>().unwrap_or(10000);
                 match games::create_tienlen_room(&user, get_str(form, "roomName"), mp, bots, bet) {
-                    Ok(rid) => {
-                        set_flash(true, "Đã tạo phòng Tiến Lên!");
-                        return redirect(&format!("/games/tienlen?room={}", rid));
-                    }
+                    Ok(rid) => return redirect(&format!("/games/tienlen?room={}", rid)),
                     Err(e) => {
                         set_flash(false, e);
                         return redirect("/games/tienlen");
@@ -373,7 +415,7 @@ fn handle_request(
             "/action/tienlen-start" => {
                 let rid = get_str(form, "roomId");
                 match games::start_tienlen_room(&user, rid) {
-                    Ok(()) => set_flash(true, "Ván Tiến Lên đã bắt đầu!"),
+                    Ok(()) => set_flash(true, "Ván bài đã bắt đầu!"),
                     Err(e) => set_flash(false, e),
                 }
                 return redirect(&format!("/games/tienlen?room={}", rid));
@@ -401,7 +443,7 @@ fn handle_request(
             }
             "/action/verify-totp" => {
                 if security::verify_totp(get_str(form, "secret"), get_str(form, "code")) {
-                    set_flash(true, "Mã 2FA TOTP hợp lệ (xác thực bởi Rust Native)!");
+                    set_flash(true, "Mã 2FA TOTP hợp lệ!");
                 } else {
                     set_flash(false, "Mã 2FA TOTP không hợp lệ!");
                 }
@@ -413,7 +455,7 @@ fn handle_request(
                     Ok(m) => set_flash(true, m),
                     Err(e) => set_flash(false, e),
                 }
-                return redirect("/admin");
+                return redirect("/admin?tab=users");
             }
             "/action/admin-ban" => {
                 let ban = get_str(form, "ban") == "1";
@@ -421,33 +463,69 @@ fn handle_request(
                     Ok(()) => set_flash(true, if ban { "Đã khóa tài khoản!" } else { "Đã mở khóa tài khoản!" }),
                     Err(e) => set_flash(false, e),
                 }
-                return redirect("/admin");
+                return redirect("/admin?tab=users");
+            }
+            "/action/admin-verify" => {
+                match social::admin_set_verified(&user, get_str(form, "targetUid"), true) {
+                    Ok(()) => set_flash(true, "Đã cấp Tích Xanh cho tài khoản!"),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/admin?tab=users");
+            }
+            "/action/admin-voucher" => {
+                let val = get_str(form, "value").parse::<i64>().unwrap_or(50000);
+                let max = get_str(form, "maxUses").parse::<i64>().unwrap_or(50);
+                match wallet::create_voucher(&user.display_name, get_str(form, "code"), val, max, get_str(form, "desc")) {
+                    Ok(m) => set_flash(true, m),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/admin?tab=verify");
+            }
+            "/action/admin-system" => {
+                let maint = get_str(form, "maintenance") == "1";
+                match social::admin_update_system(&user, get_str(form, "announcement"), maint, get_str(form, "maintenanceMsg")) {
+                    Ok(()) => set_flash(true, "Đã lưu cấu hình hệ thống!"),
+                    Err(e) => set_flash(false, e),
+                }
+                return redirect("/admin?tab=system");
             }
             _ => return redirect("/feed"),
         }
     }
 
-    // Authenticated GET routes
     match path {
-        "/" | "/feed" => respond_html(ui::render_feed(&user)),
+        "/" | "/feed" => respond_html(ui::render_feed(&user, get_str(query, "q"), get_str(query, "search") == "1")),
         "/menu" => respond_html(ui::render_menu(&user)),
-        "/chat" => respond_html(ui::render_chat(&user)),
-        "/groups" => respond_html(ui::render_groups(&user, query.get("id").map(|s| s.as_str()))),
+        "/chat" => {
+            let sub = get_str(query, "sub");
+            respond_html(ui::render_chat(
+                &user,
+                if sub.is_empty() { "global" } else { sub },
+                query.get("partner").map(|s| s.as_str()),
+                query.get("gc").map(|s| s.as_str()),
+            ))
+        }
+        "/notifications" => respond_html(ui::render_notifications(&user)),
+        "/donate" => respond_html(ui::render_donate(&user)),
+        "/settings" => respond_html(ui::render_settings(&user)),
+        "/profile" => respond_html(ui::render_profile(&user)),
+        "/admin" => {
+            let tab = get_str(query, "tab");
+            respond_html(ui::render_admin(&user, if tab.is_empty() { "overview" } else { tab }))
+        }
+        "/voucher" => respond_html(ui::render_voucher(&user)),
         "/orders" => {
             let tab = get_str(query, "tab");
             respond_html(ui::render_orders(&user, if tab.is_empty() { "shop" } else { tab }))
         }
+        "/groups" => respond_html(ui::render_groups(&user, query.get("id").map(|s| s.as_str()))),
         "/games" => respond_html(ui::render_games_hub(&user)),
         "/games/doden" => respond_html(ui::render_doden(&user)),
         "/games/tienlen" => respond_html(ui::render_tienlen(&user, query.get("room").map(|s| s.as_str()))),
         "/pages" => respond_html(ui::render_pages(&user)),
-        "/donate" => respond_html(ui::render_donate(&user)),
-        "/reels" => respond_html(ui::render_simple_section(&user, "reels")),
-        "/saved" => respond_html(ui::render_simple_section(&user, "saved")),
-        "/friends" => respond_html(ui::render_simple_section(&user, "friends")),
-        "/security" => respond_html(ui::render_simple_section(&user, "security")),
-        "/download" => respond_html(ui::render_simple_section(&user, "download")),
-        "/admin" => respond_html(ui::render_simple_section(&user, "admin")),
+        "/reels" => respond_html(ui::render_extra(&user, "reels")),
+        "/saved" => respond_html(ui::render_extra(&user, "saved")),
+        "/security" => respond_html(ui::render_extra(&user, "security")),
         _ => redirect("/feed"),
     }
 }
