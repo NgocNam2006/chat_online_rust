@@ -1,13 +1,14 @@
-# Chat Online Rust (`com.chatonline.io` • `v1.0-rust`)
+# Chat Online Rust (`com.chatonline.io` — `v2.0-rust`)
 
-Phiên bản **Rust Native Core** của ứng dụng mạng xã hội & trò chơi **Chat Online**, kết nối với dự án Firebase riêng **`chat-online-rust-747`**.
+Phiên bản **Chat Online** viết **thuần bằng Rust** cho Android (`arm64-v8a` & `armeabi-v7a`), liên kết trực tiếp với dự án Firebase **`chat-online-rust-747`**.
 
-## Kiến trúc
-- **`rust-core/`**: Thư viện Rust biên dịch sang `.so` (`arm64-v8a`, `armeabi-v7a`) qua `cargo-ndk`:
-  - `src/server.rs`: Embedded HTTP server (`tiny_http`) đóng gói toàn bộ tài nguyên giao diện vào binary Rust & cung cấp API cục bộ.
-  - `src/tienlen.rs`: Bộ luật Tiến Lên Miền Nam + AI Bot viết bằng Rust thuần.
-  - `src/wallet.rs`: Bộ tính toán trả góp (1/3/5/7/9 tháng) & lãi suất Coin bằng Rust.
-  - `src/security.rs`: Xác thực 2FA RFC-6238 TOTP (Google Authenticator) bằng Rust.
-  - `src/smtp.rs`: Gửi mã OTP qua Gmail SMTP (Rust `lettre` + `rustls-tls`).
-- **`app/`**: Lớp vỏ Android siêu nhẹ (`com.chatonline.io`, `versionName = "1.0-rust"`) nạp `libchat_online_rust.so` qua JNI (`RustBridge`), hỗ trợ chọn ảnh native và mở ứng dụng ngân hàng (`com.VCB`).
-- **`firestore.rules`**: Luật bảo mật Cloud Firestore cho project **`chat-online-rust-747`**.
+## Kiến trúc Pure Rust (`v2.0-rust`)
+- **Không JavaScript / Không Kotlin / Không file CSS-HTML ngoài**: Toàn bộ logic ứng dụng, giao tiếp Firebase Firestore, xác thực SHA-256 + Email OTP, Ví Coin, Trò chơi và bộ dựng giao diện đều nằm trong `rust-core/src/*.rs`:
+  - `rust-core/src/firestore.rs`: Pure Rust Firebase Firestore REST API v1 client (`reqwest` + `rustls-tls-webpki-roots`).
+  - `rust-core/src/auth.rs` & `smtp.rs`: Đăng ký / Đăng nhập / Quên mật khẩu, băm SHA-256, gửi OTP qua Gmail SMTP bằng Rust thuần (`lettre`).
+  - `rust-core/src/social.rs`: Bảng tin, Stories, Reels, Đã lưu, Bạn bè, Chat tổng, Hội nhóm cộng đồng, Trang & Quảng cáo, Quản trị Admin.
+  - `rust-core/src/wallet.rs`: Ví Coin, cảnh báo tiền ảo, Chuyển Coin giữa người dùng, Đặt đơn hàng, Trả góp, Lịch sử giao dịch, Donate VietQR & Vietcombank.
+  - `rust-core/src/games.rs` & `tienlen.rs`: Đỏ Đen multiplayer 20 giây (thông báo thắng ≥ 50 triệu Coin + chat live) & Tiến Lên Miền Nam (2/3/4 người + Bot AI + phân hạng Nhất 70% / Nhì 30% / Ba hoàn 50% / Bét mất 100% + chat phòng).
+  - `rust-core/src/security.rs`: Xác thực 2FA TOTP (RFC-6238).
+  - `rust-core/src/ui.rs` & `server.rs`: Bộ dựng giao diện và HTTP router nhúng (`tiny_http`) chạy cục bộ trong `libchat_online_rust.so`.
+- **Android JNI Shell**: Chỉ gồm duy nhất `MainActivity.java` tối giản (~70 dòng) để khởi động `libchat_online_rust.so` và hỗ trợ mở ứng dụng Vietcombank / chọn tệp native.

@@ -4,11 +4,17 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <queries>
+        <package android:name="com.VCB" />
+    </queries>
+
     <application
         android:allowBackup="true"
+        android:icon="@android:drawable/sym_action_chat"
+        android:roundIcon="@android:drawable/sym_action_chat"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ChatOnlineRust"
+        android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true">
 
         <activity
