@@ -1,8 +1,27 @@
 import SwiftUI
 
 enum MainTab: String, CaseIterable {
-    case feed, chat, notifications, donate, settings
-    case orders, games, groups, fanpages, reels, voucher, saved, admin
+    case feed, chat, notifications, donate, settings, admin, profile
+    case orders, games, groups, fanpages, reels, voucher, saved
+
+    var title: String {
+        switch self {
+        case .feed: return "Bảng tin"
+        case .chat: return "Chat"
+        case .notifications: return "Thông báo"
+        case .donate: return "Donate"
+        case .settings: return "Cài đặt"
+        case .admin: return "Admin"
+        case .profile: return "Cá nhân"
+        case .orders: return "Đơn hàng"
+        case .games: return "Trò chơi"
+        case .groups: return "Hội nhóm"
+        case .fanpages: return "Trang"
+        case .reels: return "Reels"
+        case .voucher: return "Voucher"
+        case .saved: return "Đã lưu"
+        }
+    }
 }
 
 @main
@@ -35,7 +54,7 @@ struct RootContainerView: View {
     }
 }
 
-// MARK: - Auth Screen (Login / Register / 2FA)
+// MARK: - Auth Screen (Matches Android AuthScreen.kt)
 
 struct AuthScreenView: View {
     @EnvironmentObject var store: FirebaseStore
@@ -53,90 +72,109 @@ struct AuthScreenView: View {
 
     var body: some View {
         ZStack {
-            Color(UIColor.systemGroupedBackground).ignoresSafeArea()
+            LinearGradient(
+                colors: store.isDarkMode
+                    ? [Color(red: 24/255, green: 25/255, blue: 26/255), Color(red: 36/255, green: 37/255, blue: 38/255)]
+                    : [Color(red: 238/255, green: 242/255, blue: 255/255), Color(red: 240/255, green: 253/255, blue: 250/255), Color(red: 248/255, green: 250/255, blue: 252/255)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+
             ScrollView {
-                VStack(spacing: 20) {
-                    Spacer(minLength: 32)
-                    VStack(spacing: 8) {
-                        Image(systemName: "bubble.left.and.bubble.right.fill")
-                            .font(.system(size: 54))
-                            .foregroundColor(fbBlue)
+                VStack(spacing: 18) {
+                    Spacer(minLength: 28)
+                    VStack(spacing: 10) {
+                        Circle()
+                            .fill(fbBlue.opacity(0.14))
+                            .frame(width: 76, height: 76)
+                            .overlay(
+                                Image(systemName: "bubble.left.and.bubble.right.fill")
+                                    .font(.system(size: 36))
+                                    .foregroundColor(fbBlue)
+                            )
                         Text("Chat Online")
-                            .font(.system(size: 32, weight: .bold))
-                            .foregroundColor(fbBlue)
-                        Text("Native iOS SwiftUI • \(RustBridge.engineVersion())")
-                            .font(.caption)
+                            .font(.system(size: 28, weight: .heavy))
+                        Text("Mạng xã hội & Trò chuyện cộng đồng trực tuyến")
+                            .font(.footnote)
                             .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
                     }
 
-                    VStack(spacing: 14) {
+                    VStack(spacing: 12) {
                         Picker("", selection: $isRegister) {
                             Text("Đăng nhập").tag(false)
-                            Text("Đăng ký").tag(true)
+                            Text("Đăng ký mới").tag(true)
                         }
                         .pickerStyle(.segmented)
-
-                        TextField("Tên đăng nhập", text: $username)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .padding(12)
-                            .background(Color(UIColor.secondarySystemBackground))
-                            .cornerRadius(10)
 
                         if isRegister {
                             TextField("Tên hiển thị", text: $displayName)
                                 .padding(12)
                                 .background(Color(UIColor.secondarySystemBackground))
-                                .cornerRadius(10)
+                                .cornerRadius(14)
                             TextField("Email (tuỳ chọn)", text: $email)
                                 .keyboardType(.emailAddress)
                                 .textInputAutocapitalization(.never)
                                 .padding(12)
                                 .background(Color(UIColor.secondarySystemBackground))
-                                .cornerRadius(10)
+                                .cornerRadius(14)
                         }
+
+                        TextField(isRegister ? "Tên đăng nhập" : "Tên đăng nhập hoặc Email", text: $username)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(12)
+                            .background(Color(UIColor.secondarySystemBackground))
+                            .cornerRadius(14)
 
                         SecureField("Mật khẩu", text: $password)
                             .padding(12)
                             .background(Color(UIColor.secondarySystemBackground))
-                            .cornerRadius(10)
+                            .cornerRadius(14)
 
                         if requires2FA && !isRegister {
                             TextField("Mã xác thực 2FA (6 số)", text: $totpCode)
                                 .keyboardType(.numberPad)
                                 .padding(12)
                                 .background(Color(UIColor.secondarySystemBackground))
-                                .cornerRadius(10)
+                                .cornerRadius(14)
                         }
 
                         if !feedback.isEmpty {
                             Text(feedback)
-                                .font(.footnote)
+                                .font(.footnote.weight(.semibold))
                                 .foregroundColor(isError ? .red : .green)
                                 .multilineTextAlignment(.center)
                         }
 
                         Button(action: submitAuth) {
                             HStack {
-                                if store.isLoading {
-                                    ProgressView().tint(.white)
-                                }
-                                Text(isRegister ? "Tạo tài khoản mới" : (requires2FA ? "Xác nhận 2FA" : "Đăng nhập"))
-                                    .fontWeight(.semibold)
+                                if store.isLoading { ProgressView().tint(.white) }
+                                Text(isRegister ? "Đăng ký tài khoản" : (requires2FA ? "Xác nhận 2FA" : "Đăng nhập"))
+                                    .fontWeight(.bold)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(14)
                             .background(fbBlue)
                             .foregroundColor(.white)
-                            .cornerRadius(10)
+                            .cornerRadius(14)
                         }
                         .disabled(store.isLoading)
+
+                        Button(action: { store.loginAsGuest() }) {
+                            Label("Trải nghiệm với tư cách Khách", systemImage: "person.crop.circle")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(12)
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(fbBlue.opacity(0.4), lineWidth: 1))
+                        }
                     }
                     .padding(20)
                     .background(Color(UIColor.systemBackground))
-                    .cornerRadius(16)
-                    .shadow(color: Color.black.opacity(0.06), radius: 8, y: 2)
-                    .padding(.horizontal, 20)
+                    .cornerRadius(24)
+                    .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
+                    .padding(.horizontal, 18)
 
                     Button(action: { store.toggleTheme() }) {
                         Label(store.isDarkMode ? "Chế độ Sáng" : "Chế độ Tối", systemImage: store.isDarkMode ? "sun.max.fill" : "moon.fill")
@@ -171,78 +209,93 @@ struct AuthScreenView: View {
     }
 }
 
-// MARK: - Main 2-Row Facebook-Style Scaffold
+// MARK: - Main 2-Row Facebook-Style Scaffold (Exact Android MainActivity.kt layout)
 
 struct MainScaffoldView: View {
     @EnvironmentObject var store: FirebaseStore
     @State private var activeTab: MainTab = .feed
     @State private var showMenuSheet = false
-    @State private var showUpdateAlert = false
+    @State private var feedSearchExpanded = false
+    @State private var showCreatePostSheet = false
+    @State private var quickPostText = ""
 
     private let fbBlue = Color(red: 24/255, green: 119/255, blue: 242/255)
 
+    var primaryTabs: [MainTab] {
+        var list: [MainTab] = [.feed, .chat, .notifications, .donate, .settings]
+        if let u = store.currentUser, u.isAdmin || u.isCollaborator {
+            list.append(.admin)
+        }
+        list.append(.profile)
+        return list
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Row 1: Brand Header
-            HStack(spacing: 12) {
-                Button(action: { activeTab = .feed }) {
-                    Text("Chat Online")
-                        .font(.system(size: 24, weight: .heavy))
-                        .foregroundColor(fbBlue)
-                }
-                Spacer()
-                HStack(spacing: 6) {
-                    Image(systemName: "bitcoinsign.circle.fill")
-                        .foregroundColor(.orange)
-                    Text("\(Int(store.walletBalance))")
-                        .font(.caption.bold())
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.orange.opacity(0.14))
-                .cornerRadius(14)
-                .onTapGesture { activeTab = .orders }
-
-                Button(action: { store.toggleTheme() }) {
-                    Image(systemName: store.isDarkMode ? "sun.max.fill" : "moon.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 34, height: 34)
-                        .background(Color(UIColor.secondarySystemBackground))
-                        .clipShape(Circle())
-                }
-
+            // Row 1 (Exact Android): [≡] [Tên tab xanh Facebook] ... [+] [🔍] [💬]
+            HStack(spacing: 6) {
                 Button(action: { showMenuSheet = true }) {
                     Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(.primary)
+                        .frame(width: 36, height: 36)
+                }
+
+                Text(activeTab.title)
+                    .font(.system(size: 25, weight: .heavy))
+                    .foregroundColor(fbBlue)
+                    .lineLimit(1)
+
+                Spacer()
+
+                Button(action: { showCreatePostSheet = true }) {
+                    Image(systemName: "plus.app")
+                        .font(.system(size: 21))
+                        .foregroundColor(.primary)
                         .frame(width: 34, height: 34)
-                        .background(Color(UIColor.secondarySystemBackground))
-                        .clipShape(Circle())
+                }
+
+                Button(action: {
+                    if activeTab != .feed {
+                        activeTab = .feed
+                        feedSearchExpanded = true
+                    } else {
+                        feedSearchExpanded.toggle()
+                    }
+                }) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundColor(feedSearchExpanded && activeTab == .feed ? fbBlue : .primary)
+                        .frame(width: 34, height: 34)
+                }
+
+                Button(action: { activeTab = .chat }) {
+                    Image(systemName: "bubble.left.and.exclamationmark.bubble.right.fill")
+                        .font(.system(size: 19))
+                        .foregroundColor(activeTab == .chat ? fbBlue : .primary)
+                        .frame(width: 34, height: 34)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
             .background(Color(UIColor.systemBackground))
 
-            // Row 2: 5 Primary Tabs (matches Android)
+            // Row 2 (Exact Android Facebook Top Navigation Bar)
             HStack(spacing: 0) {
-                topTabButton(tab: .feed, icon: "house.fill", label: "Bảng tin")
-                topTabButton(tab: .chat, icon: "bubble.left.and.bubble.right.fill", label: "Chat")
-                topTabButton(tab: .notifications, icon: "bell.fill", label: "Thông báo")
-                topTabButton(tab: .donate, icon: "heart.fill", label: "Donate")
-                topTabButton(tab: .settings, icon: "gearshape.fill", label: "Cài đặt")
+                ForEach(primaryTabs, id: \.self) { tab in
+                    topTabButton(tab: tab)
+                }
             }
             .background(Color(UIColor.systemBackground))
             Divider()
 
-            // Multi-line System Announcement Banner (Yellow + X close)
-            if !store.systemAnnouncement.isEmpty && store.systemAnnouncement != store.dismissedAnnouncement {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "megaphone.fill")
-                        .foregroundColor(Color(red: 146/255, green: 64/255, blue: 14/255))
-                        .padding(.top, 2)
-                    Text(store.systemAnnouncement)
+            // Multi-line Yellow System Announcement Banner (with X close)
+            if !store.systemAnnouncement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                store.systemAnnouncement != store.dismissedAnnouncement {
+                HStack(alignment: .top, spacing: 8) {
+                    Text("📢 \(store.systemAnnouncement)")
                         .font(.footnote.weight(.medium))
-                        .foregroundColor(Color(red: 120/255, green: 53/255, blue: 15/255))
+                        .foregroundColor(Color(red: 146/255, green: 64/255, blue: 14/255))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button(action: {
@@ -250,31 +303,46 @@ struct MainScaffoldView: View {
                     }) {
                         Image(systemName: "xmark")
                             .font(.caption.bold())
-                            .foregroundColor(Color(red: 120/255, green: 53/255, blue: 15/255))
+                            .foregroundColor(Color(red: 146/255, green: 64/255, blue: 14/255))
                             .padding(4)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
                 .background(Color(red: 254/255, green: 243/255, blue: 199/255))
             }
 
-            // Active Screen Content
+            // Screen Body
             Group {
                 switch activeTab {
-                case .feed: FeedScreenView()
-                case .chat: ChatScreenView()
-                case .notifications: NotificationsScreenView()
-                case .donate: DonateScreenView()
-                case .settings: SettingsScreenView(onOpenAdmin: { activeTab = .admin })
-                case .orders: OrdersWalletScreenView()
-                case .games: GamesHubScreenView()
-                case .groups: CommunityGroupsScreenView()
-                case .fanpages: FanpagesScreenView()
-                case .reels: ReelsScreenView()
-                case .voucher: VoucherScreenView()
-                case .saved: SavedPostsScreenView()
-                case .admin: AdminPanelScreenView()
+                case .feed:
+                    FeedScreenView(searchExpanded: $feedSearchExpanded, onOpenGroups: { activeTab = .groups })
+                case .chat:
+                    ChatScreenView()
+                case .notifications:
+                    NotificationsScreenView()
+                case .donate:
+                    DonateScreenView()
+                case .settings:
+                    SettingsScreenView(onOpenAdmin: { activeTab = .admin })
+                case .admin:
+                    AdminPanelScreenView()
+                case .profile:
+                    ProfileScreenView(onOpenSettings: { activeTab = .settings })
+                case .orders:
+                    OrdersWalletScreenView()
+                case .games:
+                    GamesHubScreenView()
+                case .groups:
+                    CommunityGroupsScreenView()
+                case .fanpages:
+                    FanpagesScreenView()
+                case .reels:
+                    ReelsScreenView()
+                case .voucher:
+                    VoucherScreenView()
+                case .saved:
+                    SavedPostsScreenView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -284,29 +352,71 @@ struct MainScaffoldView: View {
             DrawerMenuSheet(activeTab: $activeTab, isPresented: $showMenuSheet)
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showCreatePostSheet) {
+            NavigationView {
+                VStack(spacing: 14) {
+                    TextEditor(text: $quickPostText)
+                        .frame(height: 150)
+                        .padding(8)
+                        .background(Color(UIColor.secondarySystemBackground))
+                        .cornerRadius(12)
+                    Button("Đăng bài viết") {
+                        store.createPost(content: quickPostText)
+                        quickPostText = ""
+                        showCreatePostSheet = false
+                        activeTab = .feed
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(14)
+                    .background(fbBlue)
+                    .foregroundColor(.white)
+                    .cornerRadius(12)
+                    Spacer()
+                }
+                .padding()
+                .navigationTitle("Tạo bài viết mới")
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("Đóng") { showCreatePostSheet = false }
+                    }
+                }
+            }
+            .navigationViewStyle(.stack)
+        }
+    }
+
+    private func iconFor(_ tab: MainTab, selected: Bool) -> String {
+        switch tab {
+        case .feed: return selected ? "house.fill" : "house"
+        case .chat: return selected ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
+        case .notifications: return selected ? "bell.fill" : "bell"
+        case .donate: return selected ? "heart.fill" : "heart"
+        case .settings: return selected ? "gearshape.fill" : "gearshape"
+        case .admin: return "shield.lefthalf.filled"
+        case .profile: return selected ? "person.crop.circle.fill" : "person.crop.circle"
+        default: return "circle"
+        }
     }
 
     @ViewBuilder
-    private func topTabButton(tab: MainTab, icon: String, label: String) -> some View {
+    private func topTabButton(tab: MainTab) -> some View {
         let selected = activeTab == tab
         Button(action: { activeTab = tab }) {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 18))
-                Text(label)
-                    .font(.system(size: 10, weight: selected ? .bold : .regular))
+            VStack(spacing: 4) {
+                Image(systemName: iconFor(tab, selected: selected))
+                    .font(.system(size: 19))
                 Rectangle()
                     .fill(selected ? fbBlue : Color.clear)
                     .frame(height: 2.5)
             }
             .foregroundColor(selected ? fbBlue : .secondary)
             .frame(maxWidth: .infinity)
-            .padding(.top, 6)
+            .padding(.top, 8)
         }
     }
 }
 
-// MARK: - Hamburger Menu Sheet (≡)
+// MARK: - Hamburger Menu Sheet (Exact 10 Android Menu Items)
 
 struct DrawerMenuSheet: View {
     @EnvironmentObject var store: FirebaseStore
@@ -321,7 +431,7 @@ struct DrawerMenuSheet: View {
                     Section {
                         HStack(spacing: 12) {
                             Circle()
-                                .fill(Color.blue.opacity(0.2))
+                                .fill(Color.blue.opacity(0.18))
                                 .frame(width: 48, height: 48)
                                 .overlay(Text(String(user.displayName.prefix(1)).uppercased()).font(.title3.bold()).foregroundColor(.blue))
                             VStack(alignment: .leading, spacing: 3) {
@@ -339,39 +449,31 @@ struct DrawerMenuSheet: View {
                     }
                 }
 
-                Section(header: Text("Tiện ích & Giải trí")) {
-                    menuRow(title: "Đơn hàng & Thanh toán", icon: "creditcard.fill", color: .green, tab: .orders)
-                    menuRow(title: "Trò chơi (Đỏ Đen & Tiến Lên)", icon: "gamecontroller.fill", color: .purple, tab: .games)
-                    menuRow(title: "Hội nhóm cộng đồng", icon: "person.3.fill", color: .blue, tab: .groups)
-                    menuRow(title: "Fanpages & Quảng cáo", icon: "flag.fill", color: .orange, tab: .fanpages)
-                    menuRow(title: "Reels / Video ngắn", icon: "play.rectangle.fill", color: .pink, tab: .reels)
-                    menuRow(title: "Đổi mã Voucher", icon: "ticket.fill", color: .teal, tab: .voucher)
-                    menuRow(title: "Bài viết đã lưu", icon: "bookmark.fill", color: .indigo, tab: .saved)
-                }
-
-                if store.currentUser?.role == "admin" {
-                    Section(header: Text("Quản trị viên")) {
-                        menuRow(title: "Bảng điều khiển Admin", icon: "shield.lefthalf.filled", color: .red, tab: .admin)
-                    }
-                }
-
-                Section(header: Text("Ứng dụng & Cập nhật")) {
+                Section(header: Text("Menu Chat Online")) {
                     Button(action: {
-                        if let url = URL(string: "https://github.com/\(FirebaseStore.githubRepo)/releases/latest") {
-                            UIApplication.shared.open(url)
-                        }
+                        store.toggleTheme()
+                        isPresented = false
                     }) {
-                        Label("Tải App (GitHub Releases)", systemImage: "arrow.down.app.fill")
+                        Label(store.isDarkMode ? "Chuyển chế độ Sáng" : "Chuyển chế độ Tối",
+                              systemImage: store.isDarkMode ? "sun.max.fill" : "moon.fill")
                     }
+                    menuRow(title: "Reels • Video ngắn", icon: "film.fill", color: .pink, tab: .reels)
+                    menuRow(title: "Trang", icon: "flag.fill", color: .orange, tab: .fanpages)
+                    menuRow(title: "Đơn hàng và thanh toán", icon: "creditcard.fill", color: .blue, tab: .orders)
+                    menuRow(title: "Nhập Voucher", icon: "ticket.fill", color: .purple, tab: .voucher)
+                    menuRow(title: "Trò chơi", icon: "gamecontroller.fill", color: .red, tab: .games)
+                    menuRow(title: "Hội nhóm cộng đồng", icon: "person.3.fill", color: .blue, tab: .groups)
+                    menuRow(title: "Bài viết đã lưu", icon: "bookmark.fill", color: .orange, tab: .saved)
+                    menuRow(title: "Cài đặt & Bảo mật", icon: "gearshape.fill", color: .gray, tab: .settings)
+                }
 
+                Section(header: Text("Cập nhật & Tài khoản")) {
                     Button(action: {
                         updateStatus = "Đang kiểm tra..."
                         store.checkForUpdate { info in
                             if info.hasUpdate {
-                                updateStatus = "Có bản mới \(info.latestVersion)! Chạm để tải."
-                                if let url = URL(string: info.downloadUrl) {
-                                    UIApplication.shared.open(url)
-                                }
+                                updateStatus = "Có bản mới \(info.latestVersion)!"
+                                if let url = URL(string: info.downloadUrl) { UIApplication.shared.open(url) }
                             } else {
                                 updateStatus = "Bạn đang dùng bản mới nhất (\(FirebaseStore.currentVersion))."
                             }
@@ -389,11 +491,11 @@ struct DrawerMenuSheet: View {
                         store.logout()
                         isPresented = false
                     }) {
-                        Label("Đăng xuất", systemImage: "rectangle.portrait.and.arrow.right")
+                        Label("Đăng xuất (\(store.currentUser?.displayName ?? ""))", systemImage: "rectangle.portrait.and.arrow.right")
                     }
                 }
             }
-            .navigationTitle("Menu Chat Online")
+            .navigationTitle("Menu")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -410,9 +512,7 @@ struct DrawerMenuSheet: View {
             isPresented = false
         }) {
             HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .foregroundColor(color)
-                    .frame(width: 24)
+                Image(systemName: icon).foregroundColor(color).frame(width: 24)
                 Text(title).foregroundColor(.primary)
             }
         }

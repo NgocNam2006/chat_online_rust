@@ -1,32 +1,50 @@
 import SwiftUI
 
-// MARK: - 1. Feed Screen (Stories + Post Composer + Filter Chips)
+// MARK: - 1. Feed Screen (Search + Stories + Composer + Filter Chips + Comments)
 
 struct FeedScreenView: View {
     @EnvironmentObject var store: FirebaseStore
+    @Binding var searchExpanded: Bool
+    var onOpenGroups: () -> Void
+
+    @State private var searchText = ""
     @State private var postText = ""
     @State private var storyText = ""
     @State private var showStorySheet = false
     @State private var selectedFilter = "Tất cả"
-    private let filters = ["Tất cả", "Mới nhất", "Phổ biến", "Đang theo dõi"]
+    @State private var commentingPost: SocialPost? = nil
+    private let filters = ["Tất cả", "Mới nhất", "Phổ biến", "Đã lưu"]
 
     var filteredPosts: [SocialPost] {
-        switch selectedFilter {
-        case "Phổ biến":
-            return store.posts.sorted { $0.likes.count > $1.likes.count }
-        default:
-            return store.posts
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var list = store.posts.filter { p in
+            if selectedFilter == "Đã lưu" && !store.savedPostIds.contains(p.id) { return false }
+            if !q.isEmpty && !p.content.lowercased().contains(q) && !p.authorName.lowercased().contains(q) { return false }
+            return true
         }
+        if selectedFilter == "Phổ biến" {
+            list.sort { $0.likedBy.count > $1.likedBy.count }
+        }
+        return list
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                if searchExpanded {
+                    TextField("Tìm kiếm bài viết, tác giả...", text: $searchText)
+                        .padding(10)
+                        .background(Color(UIColor.systemBackground))
+                        .cornerRadius(12)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                }
+
                 // Stories Row
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         Button(action: { showStorySheet = true }) {
-                            VStack {
+                            VStack(spacing: 6) {
                                 Image(systemName: "plus.circle.fill")
                                     .font(.title)
                                     .foregroundColor(.blue)
@@ -34,7 +52,7 @@ struct FeedScreenView: View {
                                     .font(.caption.bold())
                                     .foregroundColor(.primary)
                             }
-                            .frame(width: 90, height: 130)
+                            .frame(width: 92, height: 132)
                             .background(Color(UIColor.systemBackground))
                             .cornerRadius(14)
                         }
@@ -52,22 +70,31 @@ struct FeedScreenView: View {
                                     .lineLimit(1)
                             }
                             .padding(10)
-                            .frame(width: 100, height: 130, alignment: .leading)
+                            .frame(width: 102, height: 132, alignment: .leading)
                             .background(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing))
                             .cornerRadius(14)
                         }
                     }
                     .padding(.horizontal, 12)
                 }
-                .padding(.top, 8)
+                .padding(.top, searchExpanded ? 0 : 8)
 
-                // Composer
+                // Composer Card
                 VStack(spacing: 10) {
                     TextField("Bạn đang nghĩ gì?", text: $postText)
                         .padding(10)
                         .background(Color(UIColor.secondarySystemBackground))
-                        .cornerRadius(10)
+                        .cornerRadius(14)
                     HStack {
+                        Button(action: onOpenGroups) {
+                            Label("Hội nhóm", systemImage: "person.3.fill")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.blue.opacity(0.12))
+                                .foregroundColor(.blue)
+                                .cornerRadius(8)
+                        }
                         Spacer()
                         Button(action: {
                             store.createPost(content: postText)
@@ -86,7 +113,7 @@ struct FeedScreenView: View {
                 }
                 .padding(12)
                 .background(Color(UIColor.systemBackground))
-                .cornerRadius(12)
+                .cornerRadius(14)
                 .padding(.horizontal, 12)
 
                 // Filter Chips
@@ -109,13 +136,13 @@ struct FeedScreenView: View {
 
                 // Posts Feed
                 if filteredPosts.isEmpty {
-                    Text("Chưa có bài viết nào. Hãy là người đầu tiên đăng bài!")
+                    Text("Chưa có bài viết nào phù hợp.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .padding(24)
                 } else {
                     ForEach(filteredPosts) { post in
-                        PostCardView(post: post)
+                        PostCardView(post: post, onComment: { commentingPost = post })
                             .padding(.horizontal, 12)
                     }
                 }
@@ -151,16 +178,21 @@ struct FeedScreenView: View {
             }
             .navigationViewStyle(.stack)
         }
+        .sheet(item: $commentingPost) { post in
+            CommentsSheetView(post: post)
+                .environmentObject(store)
+        }
     }
 }
 
 struct PostCardView: View {
     @EnvironmentObject var store: FirebaseStore
     let post: SocialPost
+    var onComment: () -> Void
 
     var isLiked: Bool {
         guard let uid = store.currentUser?.id else { return false }
-        return post.likes.contains(uid)
+        return post.likedBy.contains(uid)
     }
 
     var isSaved: Bool {
@@ -188,7 +220,7 @@ struct PostCardView: View {
                 Spacer()
                 Button(action: { store.toggleSavePost(post.id) }) {
                     Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
-                        .foregroundColor(isSaved ? .blue : .secondary)
+                        .foregroundColor(isSaved ? .orange : .secondary)
                 }
             }
 
@@ -199,52 +231,107 @@ struct PostCardView: View {
             Divider()
             HStack {
                 Button(action: { store.toggleLike(post: post) }) {
-                    Label("\(post.likes.count) Thích", systemImage: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
+                    Label("\(post.likedBy.count) Thích", systemImage: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(isLiked ? .blue : .secondary)
                 }
                 Spacer()
-                Label("\(post.commentCount) Bình luận", systemImage: "bubble.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                Button(action: onComment) {
+                    Label("\(post.commentCount) Bình luận", systemImage: "bubble.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
             }
         }
         .padding(14)
         .background(Color(UIColor.systemBackground))
-        .cornerRadius(12)
+        .cornerRadius(14)
     }
 }
 
-// MARK: - 2. Chat Screen (3 Sub-tabs: Chung / Riêng / Nhóm)
+struct CommentsSheetView: View {
+    @EnvironmentObject var store: FirebaseStore
+    @Environment(\.dismiss) var dismiss
+    let post: SocialPost
+    @State private var comments: [PostComment] = []
+    @State private var input = ""
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                List(comments) { c in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(c.authorName).font(.caption.bold())
+                        Text(c.content).font(.subheadline)
+                    }
+                }
+                .listStyle(.plain)
+
+                HStack(spacing: 8) {
+                    TextField("Viết bình luận...", text: $input)
+                        .padding(10)
+                        .background(Color(UIColor.secondarySystemBackground))
+                        .cornerRadius(20)
+                    Button(action: {
+                        let t = input
+                        input = ""
+                        store.addComment(post: post, text: t) {
+                            store.fetchComments(postId: post.id) { comments = $0 }
+                        }
+                    }) {
+                        Image(systemName: "paperplane.fill")
+                            .padding(10)
+                            .background(Color.blue)
+                            .foregroundColor(.white)
+                            .clipShape(Circle())
+                    }
+                }
+                .padding(10)
+            }
+            .navigationTitle("Bình luận")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Đóng") { dismiss() }
+                }
+            }
+            .onAppear {
+                store.fetchComments(postId: post.id) { comments = $0 }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+}
+
+// MARK: - 2. Chat Screen (3 Sub-tabs: Chung / Riêng / Nhóm Chat synced with group_chats)
 
 struct ChatScreenView: View {
     @EnvironmentObject var store: FirebaseStore
     @State private var chatMode = 0
     @State private var messageText = ""
     @State private var selectedPeer: AppUser? = nil
+    @State private var selectedGroup: ChatGroupItem? = nil
+    @State private var newGroupName = ""
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("Chế độ chat", selection: $chatMode) {
                 Text("Chat Chung").tag(0)
                 Text("Chat Riêng").tag(1)
-                Text("Hội Nhóm").tag(2)
+                Text("Nhóm Chat").tag(2)
             }
             .pickerStyle(.segmented)
             .padding(10)
             .background(Color(UIColor.systemBackground))
 
             if chatMode == 0 {
-                chatMessageList(messages: store.globalMessages) { text in
-                    store.sendGlobalMessage(text)
-                }
+                chatMessageList(messages: store.globalMessages) { store.sendGlobalMessage($0) }
             } else if chatMode == 1 {
                 if let peer = selectedPeer {
                     VStack(spacing: 0) {
                         HStack {
                             Button(action: { selectedPeer = nil }) {
-                                Label("Danh sách", systemImage: "chevron.left")
-                                    .font(.caption.bold())
+                                Label("Danh sách", systemImage: "chevron.left").font(.caption.bold())
                             }
                             Spacer()
                             Text(peer.displayName).font(.subheadline.bold())
@@ -252,9 +339,7 @@ struct ChatScreenView: View {
                         }
                         .padding(10)
                         .background(Color(UIColor.secondarySystemBackground))
-                        chatMessageList(messages: store.privateMessages) { text in
-                            store.sendPrivateMessage(to: peer.id, text: text)
-                        }
+                        chatMessageList(messages: store.privateMessages) { store.sendPrivateMessage(to: peer.id, text: $0) }
                     }
                 } else {
                     List(store.allUsers.filter { $0.id != store.currentUser?.id }) { user in
@@ -277,7 +362,49 @@ struct ChatScreenView: View {
                     .listStyle(.plain)
                 }
             } else {
-                CommunityGroupsScreenView()
+                if let grp = selectedGroup {
+                    VStack(spacing: 0) {
+                        HStack {
+                            Button(action: { selectedGroup = nil }) {
+                                Label("Nhóm Chat", systemImage: "chevron.left").font(.caption.bold())
+                            }
+                            Spacer()
+                            Text(grp.name).font(.subheadline.bold())
+                            Spacer()
+                        }
+                        .padding(10)
+                        .background(Color(UIColor.secondarySystemBackground))
+                        chatMessageList(messages: store.groupMessages) { store.sendGroupMessage(groupId: grp.id, text: $0) }
+                    }
+                } else {
+                    List {
+                        Section(header: Text("Tạo nhóm chat mới")) {
+                            HStack {
+                                TextField("Tên nhóm chat...", text: $newGroupName)
+                                Button("Tạo") {
+                                    store.createChatGroup(name: newGroupName)
+                                    newGroupName = ""
+                                }
+                            }
+                        }
+                        Section(header: Text("Danh sách nhóm (\(store.chatGroups.count))")) {
+                            ForEach(store.chatGroups) { g in
+                                Button(action: {
+                                    selectedGroup = g
+                                    store.listenGroupChat(groupId: g.id)
+                                }) {
+                                    HStack {
+                                        Image(systemName: "person.3.fill").foregroundColor(.blue)
+                                        Text(g.name).foregroundColor(.primary)
+                                        Spacer()
+                                        Text("\(g.memberIds.count) TV").font(.caption).foregroundColor(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .listStyle(.insetGrouped)
+                }
             }
         }
     }
@@ -371,86 +498,96 @@ struct NotificationsScreenView: View {
     }
 }
 
-// MARK: - 4. Donate Screen (VietQR + Vietcombank Button for iOS)
+// MARK: - 4. Donate Screen (Exact Android DonateScreen.kt Card + 1070305973 / HO NGOC NAM + VCB Button)
 
 struct DonateScreenView: View {
-    @State private var amount = "50000"
-    @State private var note = "Ung ho Chat Online"
     @State private var copied = false
 
     private var qrUrl: URL? {
-        let encodedNote = note.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "Donate"
-        let encodedName = FirebaseStore.donateAccountName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let urlStr = "https://img.vietqr.io/image/\(FirebaseStore.donateBankId)-\(FirebaseStore.donateAccountNo)-compact2.png?amount=\(amount)&addInfo=\(encodedNote)&accountName=\(encodedName)"
-        return URL(string: urlStr)
+        let encodedName = FirebaseStore.donateAccountName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "HO%20NGOC%20NAM"
+        return URL(string: "https://img.vietqr.io/image/\(FirebaseStore.donateBankBin)-\(FirebaseStore.donateAccountNo)-compact2.png?accountName=\(encodedName)")
     }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                VStack(spacing: 8) {
-                    Text("Ủng hộ phát triển Chat Online")
-                        .font(.title3.bold())
-                    Text("Quét mã VietQR hoặc mở trực tiếp ứng dụng Vietcombank")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-
-                if let url = qrUrl {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .success(let img):
-                            img.resizable().scaledToFit().frame(maxWidth: 260).cornerRadius(14)
-                        case .failure:
-                            Text("Không tải được ảnh VietQR").foregroundColor(.secondary)
-                        default:
-                            ProgressView().frame(height: 220)
+            VStack(spacing: 20) {
+                VStack(spacing: 18) {
+                    HStack(spacing: 14) {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color(red: 0/255, green: 106/255, blue: 56/255).opacity(0.14))
+                            .frame(width: 56, height: 56)
+                            .overlay(
+                                Image(systemName: "building.columns.fill")
+                                    .font(.title2)
+                                    .foregroundColor(Color(red: 0/255, green: 106/255, blue: 56/255))
+                            )
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(FirebaseStore.donateBankName)
+                                .font(.system(size: 18, weight: .heavy))
+                                .foregroundColor(Color(red: 0/255, green: 106/255, blue: 56/255))
+                            Button(action: {
+                                UIPasteboard.general.string = FirebaseStore.donateAccountNo
+                                copied = true
+                            }) {
+                                HStack(spacing: 6) {
+                                    Text("STK: \(FirebaseStore.donateAccountNo)")
+                                        .font(.subheadline.bold())
+                                        .foregroundColor(Color(red: 15/255, green: 23/255, blue: 42/255))
+                                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                                        .font(.caption)
+                                        .foregroundColor(Color(red: 99/255, green: 102/255, blue: 241/255))
+                                }
+                            }
+                            Text("CTK: \(FirebaseStore.donateAccountName)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(Color(red: 100/255, green: 116/255, blue: 139/255))
                         }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Ngân hàng: Vietcombank (VCB)").font(.subheadline.bold())
-                    HStack {
-                        Text("STK: \(FirebaseStore.donateAccountNo)").font(.subheadline)
                         Spacer()
-                        Button(copied ? "Đã sao chép!" : "Sao chép STK") {
-                            UIPasteboard.general.string = FirebaseStore.donateAccountNo
-                            copied = true
-                        }
-                        .font(.caption.bold())
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.blue.opacity(0.15))
-                        .cornerRadius(8)
                     }
-                    Text("Chủ TK: \(FirebaseStore.donateAccountName)").font(.subheadline)
 
-                    TextField("Số tiền (VND)", text: $amount)
-                        .keyboardType(.numberPad)
-                        .padding(10)
-                        .background(Color(UIColor.secondarySystemBackground))
-                        .cornerRadius(8)
-                    TextField("Nội dung chuyển khoản", text: $note)
-                        .padding(10)
-                        .background(Color(UIColor.secondarySystemBackground))
-                        .cornerRadius(8)
-                }
-                .padding(14)
-                .background(Color(UIColor.systemBackground))
-                .cornerRadius(14)
+                    // VietQR Frame matching Android
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 20)
+                            .fill(Color(red: 241/255, green: 245/255, blue: 249/255))
+                            .frame(width: 240, height: 240)
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(Color.white)
+                            .frame(width: 212, height: 212)
+                        if let url = qrUrl {
+                            AsyncImage(url: url) { phase in
+                                switch phase {
+                                case .success(let img):
+                                    img.resizable().scaledToFit().frame(width: 200, height: 200)
+                                case .failure:
+                                    Text("Không tải được VietQR").font(.caption).foregroundColor(.secondary)
+                                default:
+                                    ProgressView()
+                                }
+                            }
+                        }
+                    }
 
-                // Vietcombank Deep Link Button (iOS & Android keep this button)
-                Button(action: openVietcombank) {
-                    Label("Chuyển khoản qua App Vietcombank", systemImage: "arrow.up.right.square.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(14)
-                        .background(Color(red: 0/255, green: 122/255, blue: 61/255))
-                        .foregroundColor(.white)
-                        .cornerRadius(12)
+                    // Gradient Vietcombank button (matches Android DonateScreen.kt)
+                    Button(action: openVietcombank) {
+                        Label("Chuyển khoản qua App Vietcombank", systemImage: "arrow.up.right.square.fill")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(14)
+                            .background(
+                                LinearGradient(
+                                    colors: [Color(red: 99/255, green: 102/255, blue: 241/255), Color(red: 20/255, green: 184/255, blue: 166/255)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .foregroundColor(.white)
+                            .cornerRadius(16)
+                    }
                 }
+                .padding(20)
+                .background(Color.white)
+                .cornerRadius(26)
+                .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
             }
             .padding(16)
         }
@@ -466,11 +603,85 @@ struct DonateScreenView: View {
     }
 }
 
-// MARK: - 5. Settings Screen (Profile + Rust 2FA TOTP + Update Checker)
+// MARK: - 5. Profile Screen (Cá nhân — Matches Android ProfileScreen.kt)
+
+struct ProfileScreenView: View {
+    @EnvironmentObject var store: FirebaseStore
+    var onOpenSettings: () -> Void
+
+    var myPosts: [SocialPost] {
+        guard let uid = store.currentUser?.id else { return [] }
+        return store.posts.filter { $0.authorId == uid }
+    }
+
+    var body: some View {
+        ScrollView {
+            if let user = store.currentUser {
+                VStack(spacing: 12) {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.blue, Color(red: 20/255, green: 184/255, blue: 166/255)], startPoint: .leading, endPoint: .trailing)
+                            .frame(height: 110)
+
+                        HStack(spacing: 14) {
+                            Circle()
+                                .fill(Color.blue)
+                                .frame(width: 64, height: 64)
+                                .overlay(Text(String(user.displayName.prefix(1)).uppercased()).font(.title.bold()).foregroundColor(.white))
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 4) {
+                                    Text(user.displayName).font(.title3.bold())
+                                    if user.isVerified {
+                                        Image(systemName: "checkmark.seal.fill").foregroundColor(.blue)
+                                    }
+                                }
+                                Text("@\(user.username) • \(user.role)").font(.caption).foregroundColor(.secondary)
+                                if !user.bio.isEmpty {
+                                    Text(user.bio).font(.footnote)
+                                }
+                            }
+                            Spacer()
+                            Button("Sửa", action: onOpenSettings)
+                                .font(.caption.bold())
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(Color.blue.opacity(0.14))
+                                .cornerRadius(8)
+                        }
+                        .padding(14)
+
+                        Divider()
+                        HStack {
+                            VStack { Text("\(myPosts.count)").font(.headline); Text("Bài viết").font(.caption).foregroundColor(.secondary) }.frame(maxWidth: .infinity)
+                            VStack { Text("\(user.friendIds.count)").font(.headline); Text("Bạn bè").font(.caption).foregroundColor(.secondary) }.frame(maxWidth: .infinity)
+                            VStack { Text("\(Int(store.walletBalance))").font(.headline).foregroundColor(.orange); Text("Coin").font(.caption).foregroundColor(.secondary) }.frame(maxWidth: .infinity)
+                        }
+                        .padding(.vertical, 12)
+                    }
+                    .background(Color(UIColor.systemBackground))
+                    .cornerRadius(16)
+                    .padding(.horizontal, 12)
+
+                    if myPosts.isEmpty {
+                        Text("Bạn chưa đăng bài viết nào.").font(.footnote).foregroundColor(.secondary).padding(24)
+                    } else {
+                        ForEach(myPosts) { p in
+                            PostCardView(post: p, onComment: {})
+                                .padding(.horizontal, 12)
+                        }
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+        }
+    }
+}
+
+// MARK: - 6. Settings Screen (Edit Profile + Rust 2FA TOTP + Update Checker)
 
 struct SettingsScreenView: View {
     @EnvironmentObject var store: FirebaseStore
     var onOpenAdmin: () -> Void
+    @State private var nameInput = ""
+    @State private var bioInput = ""
     @State private var totpSecret = "JBSWY3DPEHPK3PXP"
     @State private var totpTestCode = ""
     @State private var totpStatus = ""
@@ -479,27 +690,13 @@ struct SettingsScreenView: View {
     var body: some View {
         List {
             if let user = store.currentUser {
-                Section(header: Text("Tài khoản")) {
-                    HStack {
-                        Text("Tên hiển thị")
-                        Spacer()
-                        Text(user.displayName).foregroundColor(.secondary)
+                Section(header: Text("Chỉnh sửa hồ sơ")) {
+                    TextField("Tên hiển thị", text: $nameInput)
+                    TextField("Tiểu sử (Bio)", text: $bioInput)
+                    Button("Lưu hồ sơ") {
+                        store.updateProfile(displayName: nameInput, bio: bioInput)
                     }
-                    HStack {
-                        Text("Username")
-                        Spacer()
-                        Text("@\(user.username)").foregroundColor(.secondary)
-                    }
-                    HStack {
-                        Text("Vai trò")
-                        Spacer()
-                        Text(user.role.uppercased()).foregroundColor(user.role == "admin" ? .red : .blue).bold()
-                    }
-                    HStack {
-                        Text("Số dư ví")
-                        Spacer()
-                        Text("\(Int(store.walletBalance)) Coin").foregroundColor(.orange).bold()
-                    }
+                    .disabled(user.isGuest)
                 }
 
                 Section(header: Text("Bảo mật 2FA (Rust TOTP Engine)")) {
@@ -509,6 +706,7 @@ struct SettingsScreenView: View {
                             store.updateTwoFactor(enabled: enabled, secret: enabled ? totpSecret : "")
                         }
                     ))
+                    .disabled(user.isGuest)
                     Text("Secret Base32: \(user.twoFactorSecret.isEmpty ? totpSecret : user.twoFactorSecret)")
                         .font(.caption.monospaced())
                         .foregroundColor(.secondary)
@@ -526,7 +724,7 @@ struct SettingsScreenView: View {
                     }
                 }
 
-                if user.role == "admin" {
+                if user.isAdmin || user.isCollaborator {
                     Section(header: Text("Quản trị")) {
                         Button("Mở Bảng điều khiển Admin", action: onOpenAdmin)
                             .foregroundColor(.red)
@@ -534,7 +732,7 @@ struct SettingsScreenView: View {
                 }
             }
 
-            Section(header: Text("Giao diện & Hệ thống")) {
+            Section(header: Text("Giao diện & Cập nhật")) {
                 Toggle("Chế độ tối (Dark Mode)", isOn: Binding(
                     get: { store.isDarkMode },
                     set: { _ in store.toggleTheme() }
@@ -563,16 +761,18 @@ struct SettingsScreenView: View {
             }
 
             Section {
-                Button("Đăng xuất", role: .destructive) {
-                    store.logout()
-                }
+                Button("Đăng xuất", role: .destructive) { store.logout() }
             }
         }
         .listStyle(.insetGrouped)
+        .onAppear {
+            nameInput = store.currentUser?.displayName ?? ""
+            bioInput = store.currentUser?.bio ?? ""
+        }
     }
 }
 
-// MARK: - 6. Orders & Payments (Coin Transfer + Virtual Currency Warning + History)
+// MARK: - 7. Orders & Payments (Coin Transfer + Mandatory Warning + History)
 
 struct OrdersWalletScreenView: View {
     @EnvironmentObject var store: FirebaseStore
@@ -584,7 +784,6 @@ struct OrdersWalletScreenView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Mandatory Virtual Currency Warning
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
                 Text("Cảnh báo: đây là tiền ảo không liên quan đến tiền thật, nếu mất tiền chúng tôi không chịu trách nhiệm")
@@ -654,7 +853,7 @@ struct OrdersWalletScreenView: View {
     }
 }
 
-// MARK: - 7. Games Hub (Đỏ Đen 20s + Tiến Lên Miền Nam with Rust Bot AI)
+// MARK: - 8. Games Hub (Đỏ Đen 20s + Tiến Lên Miền Nam with Rust Bot AI)
 
 struct GamesHubScreenView: View {
     @State private var gameTab = 0
@@ -728,7 +927,6 @@ struct DoDenGameView: View {
                 .background(Color(UIColor.systemBackground))
                 .cornerRadius(14)
 
-                // Betting controls
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
                         Button("Đặt TÀI (11-18)") { selectedSide = "TÀI" }
@@ -780,7 +978,6 @@ struct DoDenGameView: View {
                 .background(Color(UIColor.systemBackground))
                 .cornerRadius(14)
 
-                // History
                 if !betHistory.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Lịch sử phiên").font(.subheadline.bold())
@@ -794,7 +991,6 @@ struct DoDenGameView: View {
                     .cornerRadius(12)
                 }
 
-                // Game Chat
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Chat phòng Đỏ Đen").font(.subheadline.bold())
                     ForEach(store.dodenChat.suffix(8)) { msg in
@@ -885,15 +1081,13 @@ struct TienLenGameView: View {
                         TextField("Tiền cược (Coin)", text: $betText)
                             .keyboardType(.numberPad)
                             .padding(8).background(Color(UIColor.secondarySystemBackground)).cornerRadius(8)
-                        HStack {
-                            Button("Tạo & Chơi ngay") {
-                                let bet = Double(betText) ?? 10000
-                                store.createTienLenRoom(name: roomName, maxPlayers: maxPlayers, botCount: botCount, betAmount: bet)
-                                startQuickMatch()
-                            }
-                            .frame(maxWidth: .infinity).padding(10)
-                            .background(Color.green).foregroundColor(.white).cornerRadius(8)
+                        Button("Tạo & Chơi ngay") {
+                            let bet = Double(betText) ?? 10000
+                            store.createTienLenRoom(name: roomName, maxPlayers: maxPlayers, botCount: botCount, betAmount: bet)
+                            startQuickMatch()
                         }
+                        .frame(maxWidth: .infinity).padding(10)
+                        .background(Color.green).foregroundColor(.white).cornerRadius(8)
                         Text("Chia thưởng 4 hạng: Nhất +70% | Nhì +30% | Ba -50% | Bét -100%")
                             .font(.caption2).foregroundColor(.secondary)
                     }
@@ -923,8 +1117,7 @@ struct TienLenGameView: View {
                         HStack {
                             Text("Bàn Tiến Lên (Rust AI)").font(.headline)
                             Spacer()
-                            Button("Rời bàn") { inMatch = false }
-                                .font(.caption.bold()).foregroundColor(.red)
+                            Button("Rời bàn") { inMatch = false }.font(.caption.bold()).foregroundColor(.red)
                         }
                         Text(matchLog).font(.caption).foregroundColor(.secondary)
 
@@ -1022,7 +1215,7 @@ struct TienLenGameView: View {
     }
 }
 
-// MARK: - 8. Community Groups, Fanpages, Reels, Voucher, Saved, Admin
+// MARK: - 9. Community Groups, Fanpages, Reels, Voucher, Saved, Admin
 
 struct CommunityGroupsScreenView: View {
     @EnvironmentObject var store: FirebaseStore
@@ -1071,10 +1264,10 @@ struct FanpagesScreenView: View {
 
     var body: some View {
         List {
-            Section(header: Text("Tạo Fanpage mới")) {
+            Section(header: Text("Tạo Trang (Fanpage) mới")) {
                 TextField("Tên Fanpage", text: $name)
                 TextField("Giới thiệu", text: $desc)
-                Button("Tạo Fanpage") {
+                Button("Tạo Trang") {
                     store.createFanpage(name: name, category: "Cộng đồng", description: desc)
                     name = ""; desc = ""
                 }
@@ -1154,7 +1347,7 @@ struct SavedPostsScreenView: View {
                 if saved.isEmpty {
                     Text("Bạn chưa lưu bài viết nào.").foregroundColor(.secondary).padding(32)
                 } else {
-                    ForEach(saved) { p in PostCardView(post: p) }
+                    ForEach(saved) { p in PostCardView(post: p, onComment: {}) }
                 }
             }
             .padding(12)
@@ -1165,20 +1358,38 @@ struct SavedPostsScreenView: View {
 struct AdminPanelScreenView: View {
     @EnvironmentObject var store: FirebaseStore
     @State private var announcementInput = ""
+    @State private var maintMessage = ""
+    @State private var voucherCode = ""
+    @State private var voucherAmount = "50000"
 
     var body: some View {
         List {
             Section(header: Text("Thông báo toàn hệ thống")) {
                 TextField("Nhập nội dung thông báo...", text: $announcementInput)
                 HStack {
-                    Button("Phát thông báo") {
-                        store.updateSystemAnnouncement(announcementInput)
-                    }
+                    Button("Phát thông báo") { store.updateSystemAnnouncement(announcementInput) }
                     Spacer()
                     Button("Xoá thông báo", role: .destructive) {
                         announcementInput = ""
                         store.updateSystemAnnouncement("")
                     }
+                }
+            }
+            Section(header: Text("Chế độ bảo trì")) {
+                Toggle("Bật bảo trì máy chủ", isOn: Binding(
+                    get: { store.maintenanceMode },
+                    set: { store.updateMaintenance(enabled: $0, message: maintMessage) }
+                ))
+                TextField("Thông báo bảo trì", text: $maintMessage)
+            }
+            Section(header: Text("Tạo mã Voucher Coin")) {
+                TextField("Mã Voucher", text: $voucherCode)
+                    .textInputAutocapitalization(.characters)
+                TextField("Số Coin", text: $voucherAmount)
+                    .keyboardType(.numberPad)
+                Button("Tạo mã Voucher") {
+                    store.createVoucher(code: voucherCode, amount: Double(voucherAmount) ?? 50000)
+                    voucherCode = ""
                 }
             }
             Section(header: Text("Quản lý người dùng (\(store.allUsers.count))")) {
@@ -1190,17 +1401,16 @@ struct AdminPanelScreenView: View {
                                 .font(.caption).foregroundColor(u.isBanned ? .red : .secondary)
                         }
                         Spacer()
-                        Button(u.isVerified ? "Bỏ tích" : "Tích xanh") {
-                            store.toggleVerifyUser(u)
-                        }.font(.caption)
-                        Button(u.isBanned ? "Mở khoá" : "Khoá") {
-                            store.toggleBanUser(u)
-                        }.font(.caption).foregroundColor(.red)
+                        Button(u.isVerified ? "Bỏ tích" : "Tích xanh") { store.toggleVerifyUser(u) }.font(.caption)
+                        Button(u.isBanned ? "Mở khoá" : "Khoá") { store.toggleBanUser(u) }.font(.caption).foregroundColor(.red)
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .onAppear { announcementInput = store.systemAnnouncement }
+        .onAppear {
+            announcementInput = store.systemAnnouncement
+            maintMessage = store.maintenanceMessage
+        }
     }
 }
