@@ -218,11 +218,10 @@ fn App() -> impl IntoView {
                         </div>
                     </div>
                 }.into_any(),
-                Some(u) => {
-                    let u_name = u.display_name.clone();
-                    let u_role = u.role.clone();
-                    let u_id = u.id.clone();
-                    let u_id_ref = u.id.clone();
+                Some(_) => {
+                    let cur_uid = move || user.get().map(|x| x.id).unwrap_or_default();
+                    let cur_name = move || user.get().map(|x| x.display_name).unwrap_or_default();
+                    let cur_role = move || user.get().map(|x| x.role).unwrap_or_default();
                     view! {
                         <div>
                             <div class="top-bar">
@@ -233,7 +232,7 @@ fn App() -> impl IntoView {
                                         <button class="btn btn-outline" on:click=move |_| set_dark.update(|d| *d = !*d)>
                                             {move || if dark.get() { "☀️ Sáng" } else { "🌙 Tối" }}
                                         </button>
-                                        <button class="btn btn-outline" on:click=move |_| refresh_all(u_id_ref.clone())>"🔄"</button>
+                                        <button class="btn btn-outline" on:click=move |_| refresh_all(cur_uid())>"🔄"</button>
                                         <button class="btn btn-red" on:click=move |_| {
                                             spawn_local(async move { let _ = tauri_call::<()>("logout", json!({})).await; });
                                             set_user.set(None);
@@ -268,7 +267,7 @@ fn App() -> impl IntoView {
                                                     on:input=move |ev| set_new_chat.set(event_target_value(&ev)) />
                                                 <button class="btn" on:click=move |_| {
                                                     let txt = new_chat.get();
-                                                    let uid = u_id.clone();
+                                                    let uid = cur_uid();
                                                     spawn_local(async move {
                                                         match tauri_call::<String>("send_chat", json!({ "content": txt })).await {
                                                             Ok(_) => { set_new_chat.set(String::new()); refresh_all(uid); }
@@ -291,7 +290,7 @@ fn App() -> impl IntoView {
                                                 <button class="btn btn-green" on:click=move |_| {
                                                     let (to, amt_s, note) = (tx_to.get(), tx_amt.get(), tx_note.get());
                                                     let amt = amt_s.parse::<i64>().unwrap_or(0);
-                                                    let uid = u_id.clone();
+                                                    let uid = cur_uid();
                                                     spawn_local(async move {
                                                         match tauri_call::<String>("transfer_coin", json!({ "toUsername": to, "amount": amt, "note": note })).await {
                                                             Ok(m) => { notify(m); refresh_all(uid); }
@@ -306,7 +305,7 @@ fn App() -> impl IntoView {
                                                     <input class="input" style="margin:0;flex:1" placeholder="Nhập mã Voucher..." prop:value=move || voucher_code.get() on:input=move |ev| set_voucher_code.set(event_target_value(&ev)) />
                                                     <button class="btn btn-indigo" on:click=move |_| {
                                                         let c = voucher_code.get();
-                                                        let uid = u_id.clone();
+                                                        let uid = cur_uid();
                                                         spawn_local(async move {
                                                             match tauri_call::<String>("redeem_voucher", json!({ "code": c })).await {
                                                                 Ok(m) => { notify(m); refresh_all(uid); }
@@ -327,7 +326,7 @@ fn App() -> impl IntoView {
                                                 <div class="grid2">
                                                     <button class="btn btn-red" on:click=move |_| {
                                                         let amt = doden_amt.get().parse::<i64>().unwrap_or(0);
-                                                        let uid = u_id.clone();
+                                                        let uid = cur_uid();
                                                         spawn_local(async move {
                                                             match tauri_call::<String>("play_doden", json!({ "side": "TAI", "amount": amt })).await {
                                                                 Ok(m) => { set_doden_res.set(m); refresh_all(uid); }
@@ -337,7 +336,7 @@ fn App() -> impl IntoView {
                                                     }>"🔴 Cược TÀI"</button>
                                                     <button class="btn" style="background:#334155" on:click=move |_| {
                                                         let amt = doden_amt.get().parse::<i64>().unwrap_or(0);
-                                                        let uid = u_id.clone();
+                                                        let uid = cur_uid();
                                                         spawn_local(async move {
                                                             match tauri_call::<String>("play_doden", json!({ "side": "XIU", "amount": amt })).await {
                                                                 Ok(m) => { set_doden_res.set(m); refresh_all(uid); }
@@ -386,7 +385,7 @@ fn App() -> impl IntoView {
                                     "settings" => view! {
                                         <div>
                                             <div class="card">
-                                                <h3>"👤 Hồ sơ: "{u_name.clone()}" ("{u_role.clone()}")"</h3>
+                                                <h3>"👤 Hồ sơ: "{cur_name}" ("{cur_role}")"</h3>
                                                 <div class="muted">"Phiên bản: Chat Online Rust v3.1-rust (Tauri v2 + Leptos WASM Pure Rust)"</div>
                                                 <div class="muted">"Thành viên đã đồng bộ: "{move || users_list.get().len()}</div>
                                             </div>
@@ -414,7 +413,7 @@ fn App() -> impl IntoView {
                                                         on:input=move |ev| set_new_post.set(event_target_value(&ev)) />
                                                     <button class="btn" on:click=move |_| {
                                                         let txt = new_post.get();
-                                                        let uid = u_id.clone();
+                                                        let uid = cur_uid();
                                                         spawn_local(async move {
                                                             match tauri_call::<String>("create_post", json!({ "content": txt })).await {
                                                                 Ok(m) => { set_new_post.set(String::new()); notify(m); refresh_all(uid); }
