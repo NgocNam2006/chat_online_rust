@@ -1,4 +1,4 @@
-name: Build Chat Online Rust Windows Setup (Flutter + Rust DLL)
+name: Build Chat Online Rust Windows Setup (Tauri v2)
 
 on:
   workflow_dispatch:
@@ -6,7 +6,6 @@ on:
     branches: [ main, master ]
     paths:
       - 'windows/**'
-      - 'rust-core/**'
       - '.github/workflows/windows.yml'
 
 jobs:
@@ -19,61 +18,39 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build Rust Core DLL (chat_online_rust.dll)
-        working-directory: rust-core
+      - name: Install tauri-cli (prebuilt)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli
+
+      - name: Inject Package ID into tauri.conf.json
+        working-directory: windows/src-tauri
+        shell: pwsh
         env:
           APP_PACKAGE_ID: ${{ secrets.APP_PACKAGE_ID }}
+        run: |
+          if ($env:APP_PACKAGE_ID) {
+            $cfg = Get-Content tauri.conf.json -Raw | ConvertFrom-Json
+            $cfg.identifier = $env:APP_PACKAGE_ID
+            $cfg | ConvertTo-Json -Depth 10 | Set-Content tauri.conf.json -Encoding UTF8
+          }
+
+      - name: Build Tauri v2 Windows NSIS Setup Installer (.exe)
+        working-directory: windows/src-tauri
+        env:
+          APP_PACKAGE_ID: ${{ secrets.APP_PACKAGE_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_WEB_APP_ID: ${{ secrets.FIREBASE_WEB_APP_ID }}
           FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
           SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
         run: |
-          cargo build --release
-          dir target\release\chat_online_rust.dll
-
-      - name: Setup Flutter (stable)
-        shell: pwsh
-        run: |
-          git clone --depth 1 -b stable https://github.com/flutter/flutter.git C:\flutter
-          echo "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          C:\flutter\bin\flutter.bat --version
-
-      - name: Build Native Flutter Windows Release + Bundle Rust DLL
-        working-directory: windows
-        shell: pwsh
-        env:
-          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
-          FIREBASE_WINDOWS_APP_ID: ${{ secrets.FIREBASE_WINDOWS_APP_ID }}
-        run: |
-          flutter config --enable-windows-desktop
-          flutter create --platforms=windows --project-name=chat_online_rust .
-          flutter pub get
-          flutter build windows --release `
-            --dart-define=FIREBASE_API_KEY="$env:FIREBASE_API_KEY" `
-            --dart-define=FIREBASE_PROJECT_ID="$env:FIREBASE_PROJECT_ID" `
-            --dart-define=FIREBASE_WINDOWS_APP_ID="$env:FIREBASE_WINDOWS_APP_ID"
-          Copy-Item ..\rust-core\target\release\chat_online_rust.dll build\windows\x64\runner\Release\chat_online_rust.dll -Force
-          Get-ChildItem build\windows\x64\runner\Release | Select-Object Name, Length
-
-      - name: Build NSIS Setup Installer (.exe)
-        working-directory: windows
-        shell: pwsh
-        run: |
-          $makensis = Get-Command makensis -ErrorAction SilentlyContinue
-          if (-not $makensis) {
-            if (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe") {
-              $env:Path += ";C:\Program Files (x86)\NSIS"
-            } else {
-              choco install nsis -y
-              $env:Path += ";C:\Program Files (x86)\NSIS"
-            }
-          }
-          makensis installer.nsi
-          dir Chat-Online-Rust-v3.3-rust-Setup.exe
+          cargo tauri build --bundles nsis
+          dir target\release\bundle\nsis
 
       - name: Upload Windows Setup Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ChatOnlineRust-windows-setup
-          path: windows/Chat-Online-Rust-v3.3-rust-Setup.exe
+          path: windows/src-tauri/target/release/bundle/nsis/*-setup.exe
