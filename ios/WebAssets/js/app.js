@@ -119,6 +119,10 @@ const state = {
   woTransferAmount: "",
   woTransferNote: "",
   // Live Cloud data
+  updateChecking: false,
+  updateInfo: null,
+  updateError: "",
+  updateAutoChecked: false,
   sysConfig: { announcement: "", maintenanceEnabled: false, maintenanceMessage: "", guestLoginEnabled: true, adminZaloPhone: "" },
   users: [],
   userMeta: {},
@@ -1139,6 +1143,26 @@ function buildSettingsHtml() {
         </form>
       </div>` : ""}
 
+    <div class="card card-pad">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <div style="font-weight:800;font-size:15px;">🔄 Cập nhật ứng dụng (GitHub)</div>
+        ${state.updateInfo?.hasUpdate
+          ? `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(239,68,68,0.18);color:#f87171;">Mới: ${esc(state.updateInfo.latestVersion)}</span>`
+          : `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(16,185,129,0.16);color:#34d399;">v3.1-rust</span>`}
+      </div>
+      <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
+        Phiên bản hiện tại: <strong>v3.1-rust</strong> (iOS)
+        ${state.updateInfo ? `<br/>Bản mới nhất trên GitHub: <strong>${esc(state.updateInfo.latestVersion)}</strong>` : ""}
+        ${state.updateError ? `<br/><span style="color:#f87171;">${esc(state.updateError)}</span>` : ""}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-check-update" class="btn btn-primary btn-full" ${state.updateChecking ? "disabled" : ""}>
+          ${state.updateChecking ? "⏳ Đang kiểm tra GitHub..." : "🔍 Kiểm tra cập nhật"}
+        </button>
+        ${state.updateInfo?.hasUpdate ? `<button id="btn-open-update-modal" class="btn btn-emerald btn-full">⬇️ Tải bản mới (${esc(state.updateInfo.latestVersion)})</button>` : ""}
+      </div>
+    </div>
+
     <button id="btn-settings-logout" class="btn btn-danger btn-full">🚪 Đăng xuất tài khoản</button>`;
 }
 
@@ -2067,6 +2091,12 @@ function wireAllEvents() {
   });
   byId("btn-settings-verify", () => { if (!guardGuest()) { state.showOrdersOverlay = true; state.ordersTab = 1; render(); } });
   byId("settings-guest-overlay", () => toast(GUEST_MSG));
+  byId("btn-check-update", () => checkForAppUpdate(false));
+  byId("btn-open-update-modal", () => showUpdateModal(state.updateInfo));
+  if (!state.updateAutoChecked && state.user) {
+    state.updateAutoChecked = true;
+    setTimeout(() => checkForAppUpdate(true), 2500);
+  }
   byId("btn-settings-logout", performLogout);
   document.querySelectorAll("[data-pick-emoji]").forEach((el) => { el.onclick = async () => { if (!guardGuest()) { await fb.updateProfile(me, { avatarUrl: el.dataset.pickEmoji }); toast("Đã đổi avatar!"); } }; });
   const af = document.getElementById("settings-avatar-file");
@@ -2865,3 +2895,101 @@ function bootAfterFirebase() {
 applyTheme();
 if (fb.initFirebase()) bootAfterFirebase();
 else render();
+
+
+const APP_CURRENT_VERSION = "3.1-rust";
+const GH_LATEST_API = "https://api.github.com/repos/NgocNam2006/chat_online_rust/releases/latest";
+const GH_RELEASES_URL = "https://github.com/NgocNam2006/chat_online_rust/releases";
+
+function extractVersionNums(raw) {
+  const cleaned = String(raw || "").trim().replace(/^v/i, "");
+  return (cleaned.match(/\d+/g) || []).map((n) => parseInt(n, 10));
+}
+
+function isNewerVersion(remoteVer, localVer) {
+  const r = extractVersionNums(remoteVer);
+  const l = extractVersionNums(localVer);
+  if (!r.length || !l.length) {
+    const rc = String(remoteVer || "").trim().replace(/^v/i, "");
+    const lc = String(localVer || "").trim().replace(/^v/i, "");
+    return Boolean(rc) && rc !== lc;
+  }
+  const maxLen = Math.max(r.length, l.length);
+  for (let i = 0; i < maxLen; i++) {
+    const rv = r[i] || 0, lv = l[i] || 0;
+    if (rv > lv) return true;
+    if (rv < lv) return false;
+  }
+  return false;
+}
+
+function openExternalLink(url) {
+  if (!url) return;
+  if (window.__TAURI__?.core?.invoke) {
+    window.__TAURI__.core.invoke("open_external_url", { url }).catch(() => window.open(url, "_blank"));
+  } else {
+    window.open(url, "_blank");
+  }
+}
+
+function showUpdateModal(info) {
+  if (!info) return;
+  openModal(`
+    <div class="modal-header">
+      <div class="modal-title">🚀 Có bản cập nhật mới (${esc(info.latestVersion)})</div>
+      <button class="hdr-btn" id="m-close"><span class="material-symbols-rounded">close</span></button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">
+        Hiện tại: <strong>v${esc(info.currentVersion)}</strong> → Mới nhất: <strong style="color:#34d399;">${esc(info.latestVersion)}</strong>
+      </div>
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:12.5px;white-space:pre-wrap;max-height:220px;overflow-y:auto;margin-bottom:14px;">${esc(info.releaseNotes || info.releaseTitle || "Bản cập nhật mới đã sẵn sàng trên GitHub.")}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${info.downloadUrl ? `<button class="btn btn-emerald btn-full" id="m-dl-update">⬇️ Tải ngay (.ipa)</button>` : ""}
+        <button class="btn btn-outline btn-full" id="m-open-gh">🌐 Mở trang GitHub Releases</button>
+      </div>
+    </div>`, () => {
+      const closeBtn = document.getElementById("m-close");
+      if (closeBtn) closeBtn.onclick = closeModal;
+      const dlBtn = document.getElementById("m-dl-update");
+      if (dlBtn) dlBtn.onclick = () => { openExternalLink(info.downloadUrl); closeModal(); };
+      const ghBtn = document.getElementById("m-open-gh");
+      if (ghBtn) ghBtn.onclick = () => { openExternalLink(info.htmlUrl || GH_RELEASES_URL); closeModal(); };
+    });
+}
+
+async function checkForAppUpdate(silent = false) {
+  if (state.updateChecking) return;
+  state.updateChecking = true;
+  state.updateError = "";
+  if (!silent) render();
+  try {
+    const resp = await fetch(GH_LATEST_API, { headers: { "Accept": "application/vnd.github+json" } });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const latest = (data.tag_name || data.name || APP_CURRENT_VERSION).trim();
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const match = assets.find((a) => String(a.name || "").toLowerCase().endsWith(".ipa"));
+    const info = {
+      currentVersion: APP_CURRENT_VERSION,
+      latestVersion: latest,
+      releaseTitle: data.name || latest,
+      releaseNotes: data.body || "",
+      htmlUrl: data.html_url || GH_RELEASES_URL,
+      downloadUrl: match?.browser_download_url || data.html_url || GH_RELEASES_URL,
+      hasUpdate: isNewerVersion(latest, APP_CURRENT_VERSION)
+    };
+    state.updateInfo = info;
+    if (info.hasUpdate) {
+      showUpdateModal(info);
+    } else if (!silent) {
+      toast(`Bạn đang sử dụng phiên bản mới nhất (${latest})!`);
+    }
+  } catch (e) {
+    state.updateError = "Không thể kiểm tra cập nhật: " + (e.message || e);
+    if (!silent) toast(state.updateError, "error");
+  } finally {
+    state.updateChecking = false;
+    render();
+  }
+}

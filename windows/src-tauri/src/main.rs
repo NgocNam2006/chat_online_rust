@@ -49,6 +49,21 @@ fn tienlen_can_beat(play: Vec<i32>, table: Vec<i32>) -> bool {
     tienlen::can_beat(&play, &table)
 }
 
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("URL không hợp lệ!".into());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -57,6 +72,7 @@ fn main() {
             verify_totp_rust,
             tienlen_bot_move,
             tienlen_can_beat,
+            open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Chat Online Rust");
