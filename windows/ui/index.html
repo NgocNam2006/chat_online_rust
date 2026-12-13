@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat Online Rust v3.1-rust</title>
+  <link data-trunk rel="rust" data-wasm-opt="0" />
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',system-ui,sans-serif;background:#F0F2F5;color:#0F172A;line-height:1.45}
+    .dark-root{background:#18191A;color:#E4E6EB;min-height:100vh}
+    .light-root{background:#F0F2F5;color:#0F172A;min-height:100vh}
+    .top-bar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #E4E6EB}
+    .dark-root .top-bar{background:#242526;border-color:#3E4042}
+    .top-row{display:flex;align-items:center;justify-content:space-between;padding:10px 18px}
+    .brand{font-size:24px;font-weight:900;color:#1877F2;letter-spacing:-.5px}
+    .tabs{display:flex;gap:4px;padding:0 12px;border-top:1px solid #E4E6EB;overflow-x:auto}
+    .dark-root .tabs{border-color:#3E4042}
+    .tab{padding:10px 14px;border:none;background:transparent;font-weight:700;font-size:13px;color:#64748B;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+    .tab.active{color:#1877F2;border-bottom-color:#1877F2}
+    .wrap{max-width:760px;margin:0 auto;padding:16px}
+    .card{background:#fff;border:1px solid #E4E6EB;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+    .dark-root .card{background:#242526;border-color:#3E4042}
+    .input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;color:inherit;font-size:14px;margin-bottom:8px;outline:none}
+    .dark-root .input{background:#3A3B3C;border-color:#4E4F50;color:#E4E6EB}
+    .btn{padding:10px 16px;border-radius:10px;border:none;background:#1877F2;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+    .btn-indigo{background:#4F46E5}.btn-green{background:#10B981}.btn-red{background:#EF4444}.btn-amber{background:#F59E0B}
+    .btn-outline{background:transparent;border:1px solid #CBD5E1;color:inherit}
+    .row{display:flex;gap:8px;align-items:center}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .muted{font-size:12px;color:#64748B}
+    .dark-root .muted{color:#B0B3B8}
+    .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0F172A;color:#fff;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:700;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+    .warn{background:rgba(245,158,11,.15);border:1px solid #F59E0B;color:#B45309;padding:10px 12px;border-radius:12px;font-size:12px;font-weight:700;margin-bottom:12px}
+    .msg{background:#F1F5F9;border-radius:12px;padding:8px 12px;margin-bottom:6px;font-size:13px}
+    .dark-root .msg{background:#3A3B3C}
+    .auth-bg{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#EEF2FF 0%,#F0FDFA 55%,#F8FAFC 100%);padding:24px}
+    .auth-box{width:100%;max-width:420px;background:#fff;border-radius:24px;padding:24px;box-shadow:0 12px 32px rgba(79,70,229,.12);border:1px solid #E2E8F0;color:#0F172A}
+  </style>
+</head>
+<body></body>
+</html>

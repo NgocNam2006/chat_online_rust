@@ -9,4 +9,7 @@ Phiên bản **Chat Online** cho Android (`arm64-v8a` & `armeabi-v7a`), kết h�
   - `tienlen.rs`: Engine luật Tiến Lên Miền Nam & Bot AI native.
   - `security.rs`: Xác thực 2FA TOTP (RFC-6238) native.
   - `smtp.rs`: Gửi OTP qua Gmail SMTP (`lettre` + `rustls` + `webpki-roots`).
-  - `lib.rs` ↔ `RustCoreBridge.kt` (Android JNI) & `RustBridge.swift` (iOS C-ABI FFI): Cầu nối tốc độ cao cho cả Android (`.apk`) và iOS (`.ipa` — `ios/`, biên dịch qua `.github/workflows/ios.yml` trên `macos-latest`).
+  - `lib.rs` ↔ `RustCoreBridge.kt` (Android JNI) & `RustBridge.swift` (iOS C-ABI FFI): Cầu nối tốc độ cao cho Android (`.apk`) và iOS (`.ipa` — `ios/`, biên dịch qua `.github/workflows/ios.yml`).
+- **Windows Desktop Thuần Rust 100% (`windows/` — Tauri v2 + Leptos WASM):**
+  - Giao diện viết thuần Rust bằng **Leptos 0.7** (`windows/ui/`) + backend **Tauri v2** (`windows/src-tauri/`), dùng chung `rust-core` và kết nối Firebase `chat-online-rust-747`.
+  - Đóng gói thành bộ cài đặt chuẩn **NSIS Setup (`.exe`)** qua `.github/workflows/windows.yml` trên `windows-latest`.

@@ -1,0 +1,47 @@
+name: Build Chat Online Rust Windows Setup (Tauri v2 + Leptos)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'windows/**'
+      - 'rust-core/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install trunk & tauri-cli (prebuilt)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk,tauri-cli
+
+      - name: Build Pure Rust Leptos WASM Frontend
+        working-directory: windows/ui
+        run: trunk build --release
+
+      - name: Build Tauri v2 Windows NSIS Setup Installer (.exe)
+        working-directory: windows/src-tauri
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+        run: |
+          cargo tauri build --bundles nsis
+          dir target\release\bundle\nsis
+
+      - name: Upload Windows Setup Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatOnlineRust-windows-setup
+          path: windows/src-tauri/target/release/bundle/nsis/*-setup.exe
