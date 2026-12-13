@@ -2934,12 +2934,9 @@ function openExternalLink(url) {
 
 function showUpdateModal(info) {
   if (!info) return;
-  openModal(`
-    <div class="modal-header">
-      <div class="modal-title">🚀 Có bản cập nhật mới (${esc(info.latestVersion)})</div>
-      <button class="hdr-btn" id="m-close"><span class="material-symbols-rounded">close</span></button>
-    </div>
-    <div class="modal-body">
+  openModal(
+    `🚀 Có bản cập nhật mới (${info.latestVersion})`,
+    `
       <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">
         Hiện tại: <strong>v${esc(info.currentVersion)}</strong> → Mới nhất: <strong style="color:#34d399;">${esc(info.latestVersion)}</strong>
       </div>
@@ -2947,15 +2944,14 @@ function showUpdateModal(info) {
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${info.downloadUrl ? `<button class="btn btn-emerald btn-full" id="m-dl-update">⬇️ Tải ngay (.ipa)</button>` : ""}
         <button class="btn btn-outline btn-full" id="m-open-gh">🌐 Mở trang GitHub Releases</button>
-      </div>
-    </div>`, () => {
-      const closeBtn = document.getElementById("m-close");
-      if (closeBtn) closeBtn.onclick = closeModal;
+      </div>`,
+    () => {
       const dlBtn = document.getElementById("m-dl-update");
       if (dlBtn) dlBtn.onclick = () => { openExternalLink(info.downloadUrl); closeModal(); };
       const ghBtn = document.getElementById("m-open-gh");
       if (ghBtn) ghBtn.onclick = () => { openExternalLink(info.htmlUrl || GH_RELEASES_URL); closeModal(); };
-    });
+    }
+  );
 }
 
 async function checkForAppUpdate(silent = false) {
