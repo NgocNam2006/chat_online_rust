@@ -85,19 +85,24 @@ chat_online_rust/
 
 ## Cấu hình Firebase & GitHub Actions Secrets
 
-Toàn bộ thông tin nhạy cảm không lưu trong mã nguồn mà được tiêm tự động lúc build qua **GitHub Actions Secrets**:
+Toàn bộ thông tin nhạy cảm (App ID, Project ID, Package ID, API Key, SMTP) **không lưu trong mã nguồn** mà được cấu hình tại:
+> **GitHub Repo → `Settings` → `Secrets and variables` → `Actions` → `Repository secrets`**
 
-| Secret | Mục đích | Nền tảng sử dụng |
+| Tên Secret | Mô tả & Giá trị mẫu | Nền tảng / Workflow sử dụng |
 | :--- | :--- | :--- |
-| `APP_PACKAGE_ID` | Package / Bundle ID (`com.chatonline.io`) | Android, iOS, Windows |
-| `FIREBASE_PROJECT_ID` | Firebase Project ID (`chat-online-rust-747`) | Android, iOS, Windows |
-| `FIREBASE_SENDER_ID` | Firebase Cloud Messaging Sender ID | Android, iOS, Windows |
-| `FIREBASE_API_KEY` | Firebase API Key (Android / Web) | Android, Windows |
-| `FIREBASE_ANDROID_APP_ID` | App ID ứng dụng Android trên Firebase | Android |
-| `FIREBASE_IOS_APP_ID` | App ID ứng dụng iOS (`com.chatonline.io`) | iOS (`GoogleService-Info.plist`) |
-| `FIREBASE_IOS_API_KEY` | API Key riêng cho ứng dụng iOS | iOS (`GoogleService-Info.plist`) |
-| `FIREBASE_WEB_APP_ID` | App ID ứng dụng Web trên Firebase | Windows (Tauri v2) |
-| `SMTP_EMAIL` / `SMTP_APP_PASSWORD` | Tài khoản gửi email OTP qua Rust SMTP TLS | Rust Core (cả 3 nền tảng) |
+| `APP_PACKAGE_ID` | Package / Bundle ID của ứng dụng (VD: `com.chatonline.io`) | Android (`main.yml`), iOS (`ios.yml`), Windows (`windows.yml`) |
+| `FIREBASE_PROJECT_ID` | Project ID trên Firebase Console (VD: `chat-online-rust-747`) | Android, iOS, Windows |
+| `FIREBASE_SENDER_ID` | Messaging Sender ID (Project Number trên Firebase) | Android, iOS, Windows |
+| `FIREBASE_API_KEY` | Firebase API Key (dùng cho Android & Windows Web SDK) | Android (`main.yml`), Windows (`windows.yml`) |
+| `FIREBASE_ANDROID_APP_ID` | App ID của ứng dụng Android (`1:...:android:...`) | Android (`main.yml` → `BuildConfig`) |
+| `FIREBASE_IOS_APP_ID` | App ID của ứng dụng iOS (`1:...:ios:...`) | iOS (`ios.yml` → tạo `GoogleService-Info.plist`) |
+| `FIREBASE_IOS_API_KEY` | API Key riêng cho ứng dụng iOS trên Firebase | iOS (`ios.yml` → tạo `GoogleService-Info.plist`) |
+| `FIREBASE_WEB_APP_ID` | App ID của ứng dụng Web (`1:...:web:...`) | Windows Tauri v2 (`windows.yml` → `main.rs`) |
+| `FIREBASE_WINDOWS_APP_ID` | App ID riêng của ứng dụng Windows trên Firebase (dự phòng/mở rộng) | Firebase Project `chat-online-rust-747` |
+| `SMTP_EMAIL` | Địa chỉ Gmail dùng để gửi mã OTP xác thực | Rust Core (`smtp.rs`) — Android, iOS, Windows |
+| `SMTP_APP_PASSWORD` | Mật khẩu ứng dụng (Google App Password 16 ký tự) | Rust Core (`smtp.rs`) — Android, iOS, Windows |
+
+> **Lưu ý khi đổi Project Firebase hoặc tên gói:** Chỉ cần sửa giá trị các Secret tương ứng trên GitHub rồi chạy lại workflow (`main.yml`, `ios.yml`, `windows.yml`) — không cần chỉnh sửa mã nguồn.
 
 ---
 
