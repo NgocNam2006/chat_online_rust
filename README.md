@@ -1,15 +1,21 @@
-# Chat Online Rust (`com.chatonline.io` — `v3.1-rust`)
+## Chat Online Rust v3.1-rust (`com.chatonline.io`)
 
-Phiên bản **Chat Online** cho Android (`arm64-v8a` & `armeabi-v7a`), kết hợp giao diện **Jetpack Compose Material3** giống hoàn toàn 100% bản gốc (`chat_online`) cùng lõi **Rust Native (`libchat_online_rust.so`)** qua JNI, kết nối dự án Firebase **`chat-online-rust-747`**.
+Phiên bản đa nền tảng (**Android • iOS • Windows**) đồng bộ **100% giao diện & tính năng nguyên bản** kết hợp lõi **Rust Native (`rust-core`)** và dự án Firebase **`chat-online-rust-747`**.
 
-## Kiến trúc Hybrid Jetpack Compose + Rust Native Core (`v3.1-rust`)
-- **Giao diện & Tính năng 1:1 bản gốc (`app/src/main/java/com/chatonline/io/`)**:
-  - Giữ nguyên 100% thiết kế Material3, chế độ Sáng/Tối, thanh tiêu đề 2 tầng Facebook-style, Bảng tin, Stories, Reels, Chat (Chung / Riêng 1-1 / Nhóm / Cuộc gọi / Voice / Poll), Hội nhóm cộng đồng, Trang & Quảng cáo, Thông báo & Kết bạn, Trang cá nhân, Cài đặt & Bảo mật 2FA, Admin Control Panel 5 tab, Đơn hàng & Thanh toán (Coin + Cảnh báo tiền ảo + Chuyển tiền + Trả góp + Voucher + Lịch sử), Donate (VietQR + mở trực tiếp Vietcombank), Đỏ Đen multiplayer 20s & Tiến Lên Miền Nam.
-- **Lõi Rust Native (`rust-core/src/*.rs` → `libchat_online_rust.so`)**:
-  - `tienlen.rs`: Engine luật Tiến Lên Miền Nam & Bot AI native.
-  - `security.rs`: Xác thực 2FA TOTP (RFC-6238) native.
-  - `smtp.rs`: Gửi OTP qua Gmail SMTP (`lettre` + `rustls` + `webpki-roots`).
-  - `lib.rs` ↔ `RustCoreBridge.kt` (Android JNI) & `RustBridge.swift` (iOS C-ABI FFI): Cầu nối tốc độ cao cho Android (`.apk`) và iOS (`.ipa` — `ios/`, biên dịch qua `.github/workflows/ios.yml`).
-- **Windows Desktop Thuần Rust 100% (`windows/` — Tauri v2 + Leptos WASM):**
-  - Giao diện viết thuần Rust bằng **Leptos 0.7** (`windows/ui/`) + backend **Tauri v2** (`windows/src-tauri/`), dùng chung `rust-core` và kết nối Firebase `chat-online-rust-747`.
-  - Đóng gói thành bộ cài đặt chuẩn **NSIS Setup (`.exe`)** qua `.github/workflows/windows.yml` trên `windows-latest`.
+### Các tệp tải về trong bản phát hành này
+| Nền tảng | Tệp cài đặt | Kiến trúc & Ghi chú |
+| :--- | :--- | :--- |
+| **Android** | `Chat-Online-Rust-v3.1-rust.apk` | Jetpack Compose Material3 + Rust Native JNI (`arm64-v8a` & `armeabi-v7a`) |
+| **iOS** | `Chat-Online-Rust-v3.1-rust.ipa` | iOS `arm64` unsigned (cài qua TrollStore / AltStore / Sideloadly / ESign) + Embedded Rust Server |
+| **Windows** | `Chat-Online-Rust-v3.1-rust-Setup.exe` | Trình cài đặt chuẩn NSIS (Tauri v2 + Rust Core, tạo shortcut Start Menu/Desktop & gỡ cài đặt) |
+
+### Tính năng & Nâng cấp trong v3.1-rust
+- **Đồng bộ 100% giao diện & tính năng giữa cả 3 nền tảng:**
+  - Mạng xã hội đầy đủ: Bảng tin, Stories 24h, Bộ lọc bài viết, Reels, Bài viết đã lưu, Bạn bè & Tìm kiếm, Thông báo & Lời mời kết bạn, Hồ sơ cá nhân, Chế độ Sáng/Tối.
+  - Chat realtime (Firebase `chat-online-rust-747`): Chat Chung, Chat Riêng 1-1, Chat Nhóm, Bình chọn, Phản hồi & Ghim tin nhắn.
+  - Hội nhóm cộng đồng (giao diện 1:1 Facebook), Trang & Quảng cáo, Trung tâm Bảo mật 2FA TOTP, Admin Control Panel 5 tab.
+  - Đơn hàng & Thanh toán (đơn vị **Coin**, cảnh báo tiền ảo, Chuyển Coin có lịch sử, Trả góp, Nhập Voucher, Lịch sử giao dịch).
+  - Kho trò chơi: **Đỏ Đen** multiplayer 20 giây (thông báo toàn server thắng >= 50 triệu Coin + chat live + lịch sử cược) và **Tiến Lên Miền Nam** (2/3/4 người + Bot AI Rust + phân hạng Nhất 70% / Nhì 30% / Ba hoàn 50% / Bét mất 100% + chat riêng từng phòng).
+  - Trang **Donate** tích hợp mã **VietQR** (bản Android & iOS có nút mở trực tiếp app Vietcombank; bản Windows hiển thị mã VietQR & sao chép STK).
+- **Lõi Rust Native (`rust-core`):** Xử lý gửi mã OTP qua Email SMTP (`lettre` + `rustls`), xác thực 2FA TOTP (RFC-6238), Bot AI & luật Tiến Lên Miền Nam.
+- **Sửa triệt để lỗi tự đăng xuất khi thoát ứng dụng** trên cả Android, iOS và Windows.
