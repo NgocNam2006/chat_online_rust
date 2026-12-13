@@ -8,7 +8,7 @@ pub mod tienlen;
 pub mod utils;
 pub mod wallet;
 
-pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.4-rust";
+pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.5-rust";
 
 // =========================================================================
 // Android JNI Exports (libchat_online_rust.so)
@@ -181,6 +181,32 @@ mod android_jni {
         let tn = jstr(&mut env, &target_name);
         let nt = jstr(&mut env, &note);
         out_str(&env, wallet::plan_coin_transfer(&sid, &sn, sender_balance, &tid, &tn, amount, &nt, now_ms))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_chatonline_io_data_RustCoreBridge_nativeGetMembershipPlans(
+        env: JNIEnv,
+        _class: JClass,
+    ) -> jstring {
+        out_str(&env, wallet::get_membership_plans_json())
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_chatonline_io_data_RustCoreBridge_nativePlanMembershipPurchase(
+        mut env: JNIEnv,
+        _class: JClass,
+        user_id: JString,
+        username: JString,
+        current_tier: JString,
+        target_tier: JString,
+        current_balance: jdouble,
+        now_ms: jlong,
+    ) -> jstring {
+        let uid = jstr(&mut env, &user_id);
+        let uname = jstr(&mut env, &username);
+        let ctier = jstr(&mut env, &current_tier);
+        let ttier = jstr(&mut env, &target_tier);
+        out_str(&env, wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, current_balance, now_ms))
     }
 
     // --- Games: Đỏ Đen & Tiến Lên ---
@@ -436,6 +462,26 @@ mod native_ffi {
     ) -> *mut c_char {
         let (sid, sn, tid, tn, nt) = (cstr(sender_id), cstr(sender_name), cstr(target_id), cstr(target_name), cstr(note));
         let out = catch_unwind(|| wallet::plan_coin_transfer(&sid, &sn, sender_balance, &tid, &tn, amount, &nt, now_ms))
+            .unwrap_or_else(|_| "{\"ok\":false,\"error\":\"Rust panic\"}".to_string());
+        ret_str(out)
+    }
+
+    #[no_mangle]
+    pub extern "C" fn rust_get_membership_plans() -> *mut c_char {
+        ret_str(catch_unwind(wallet::get_membership_plans_json).unwrap_or_else(|_| "[]".to_string()))
+    }
+
+    #[no_mangle]
+    pub extern "C" fn rust_plan_membership_purchase(
+        user_id: *const c_char,
+        username: *const c_char,
+        current_tier: *const c_char,
+        target_tier: *const c_char,
+        current_balance: f64,
+        now_ms: i64,
+    ) -> *mut c_char {
+        let (uid, uname, ctier, ttier) = (cstr(user_id), cstr(username), cstr(current_tier), cstr(target_tier));
+        let out = catch_unwind(|| wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, current_balance, now_ms))
             .unwrap_or_else(|_| "{\"ok\":false,\"error\":\"Rust panic\"}".to_string());
         ret_str(out)
     }

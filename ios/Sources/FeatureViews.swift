@@ -1,5 +1,52 @@
 import SwiftUI
 
+// MARK: - VIP Membership Tier Badge (FREE / PLUS / PRO / ULTRA / ULTIMATE)
+
+struct MembershipBadgeView: View {
+    let tier: String
+
+    private var clean: String {
+        let t = tier.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return t.isEmpty ? "FREE" : t
+    }
+
+    private var colors: [Color] {
+        switch clean {
+        case "PLUS":
+            return [Color(red: 22/255, green: 163/255, blue: 74/255), Color(red: 34/255, green: 197/255, blue: 94/255)]
+        case "PRO":
+            return [Color(red: 37/255, green: 99/255, blue: 235/255), Color(red: 6/255, green: 182/255, blue: 212/255)]
+        case "ULTRA":
+            return [Color(red: 124/255, green: 58/255, blue: 237/255), Color(red: 236/255, green: 72/255, blue: 153/255), Color(red: 244/255, green: 63/255, blue: 94/255)]
+        case "ULTIMATE":
+            return [Color(red: 245/255, green: 158/255, blue: 11/255), Color(red: 239/255, green: 68/255, blue: 68/255), Color(red: 168/255, green: 85/255, blue: 247/255), Color(red: 6/255, green: 182/255, blue: 212/255)]
+        default:
+            return [Color(red: 100/255, green: 116/255, blue: 139/255), Color(red: 148/255, green: 163/255, blue: 184/255)]
+        }
+    }
+
+    private var borderColor: Color {
+        switch clean {
+        case "PLUS": return Color(red: 74/255, green: 222/255, blue: 128/255)
+        case "PRO": return Color(red: 56/255, green: 189/255, blue: 248/255)
+        case "ULTRA": return Color(red: 244/255, green: 114/255, blue: 182/255)
+        case "ULTIMATE": return Color(red: 253/255, green: 224/255, blue: 71/255)
+        default: return Color(red: 148/255, green: 163/255, blue: 184/255)
+        }
+    }
+
+    var body: some View {
+        Text(clean)
+            .font(.system(size: 9, weight: .heavy))
+            .foregroundColor(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
+            .cornerRadius(6)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(borderColor, lineWidth: 1))
+    }
+}
+
 // MARK: - 1. Feed Screen (Search + Stories + Composer + Filter Chips + Comments)
 
 struct FeedScreenView: View {
@@ -209,7 +256,8 @@ struct PostCardView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         Text(post.authorName).font(.subheadline.bold())
-                        if post.authorVerified {
+                        MembershipBadgeView(tier: store.tierForUser(post.authorId))
+                        if post.authorVerified || store.tierForUser(post.authorId) != "FREE" {
                             Image(systemName: "checkmark.seal.fill").foregroundColor(.blue).font(.caption)
                         }
                     }
@@ -634,7 +682,8 @@ struct ProfileScreenView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 4) {
                                     Text(user.displayName).font(.title3.bold())
-                                    if user.isVerified {
+                                    MembershipBadgeView(tier: user.membershipTier)
+                                    if user.isVerified || user.membershipTier != "FREE" {
                                         Image(systemName: "checkmark.seal.fill").foregroundColor(.blue)
                                     }
                                 }
@@ -785,6 +834,25 @@ struct OrdersWalletScreenView: View {
     @State private var transferAmount = ""
     @State private var transferNote = ""
     @State private var transferFeedback = ""
+    @State private var vipFeedback = ""
+
+    private let vipPlans: [(id: String, price: Int, label: String, rank: Int, desc: String)] = [
+        ("FREE", 0, "0 Coin (Miễn phí)", 0, "Kích hoạt sẵn • Bảng hiệu xám cạnh tên"),
+        ("PLUS", 200_000, "200,000 Coin", 1, "Bảng hiệu xanh lá + Kích hoạt Tick xanh"),
+        ("PRO", 500_000, "500,000 Coin", 2, "Bảng hiệu Gradient Xanh Lam-Ngọc + Tick xanh"),
+        ("ULTRA", 1_000_000, "1,000,000 Coin", 3, "Bảng hiệu Gradient Tím-Hồng rực rỡ + Tick xanh"),
+        ("ULTIMATE", 2_000_000, "2,000,000 Coin", 4, "Bảng hiệu Đa sắc Hoàng Kim cao cấp + Tick xanh")
+    ]
+
+    private func rankOf(_ tier: String) -> Int {
+        switch tier.uppercased() {
+        case "PLUS": return 1
+        case "PRO": return 2
+        case "ULTRA": return 3
+        case "ULTIMATE": return 4
+        default: return 0
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -810,13 +878,69 @@ struct OrdersWalletScreenView: View {
             .background(Color(UIColor.systemBackground))
 
             Picker("", selection: $tab) {
-                Text("Chuyển Coin").tag(0)
-                Text("Lịch sử").tag(1)
+                Text("Mua Gói (VIP)").tag(0)
+                Text("Chuyển Coin").tag(1)
+                Text("Lịch sử").tag(2)
             }
             .pickerStyle(.segmented)
             .padding(10)
 
             if tab == 0 {
+                let currentTier = (store.currentUser?.membershipTier ?? "FREE").uppercased()
+                let curRank = rankOf(currentTier)
+                ScrollView {
+                    VStack(spacing: 12) {
+                        if !vipFeedback.isEmpty {
+                            Text(vipFeedback)
+                                .font(.footnote.bold())
+                                .foregroundColor(vipFeedback.contains("Chúc mừng") ? .green : .red)
+                                .padding(10)
+                                .frame(maxWidth: .infinity)
+                                .background(Color(UIColor.systemBackground))
+                                .cornerRadius(10)
+                        }
+                        ForEach(vipPlans, id: \.id) { plan in
+                            let isOwned = currentTier == plan.id
+                            let isLower = plan.rank < curRank
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    HStack(spacing: 4) {
+                                        Text(store.currentUser?.displayName ?? "User").font(.subheadline.bold())
+                                        MembershipBadgeView(tier: plan.id)
+                                        if plan.rank >= 1 {
+                                            Image(systemName: "checkmark.seal.fill").foregroundColor(.blue).font(.caption)
+                                        }
+                                    }
+                                    Spacer()
+                                    Text(plan.label)
+                                        .font(.caption.bold())
+                                        .foregroundColor(plan.price == 0 ? .secondary : .orange)
+                                }
+                                Text(plan.desc).font(.caption).foregroundColor(.secondary)
+                                Button(action: {
+                                    store.purchaseMembershipPlan(targetTier: plan.id) { _, msg in
+                                        vipFeedback = msg
+                                    }
+                                }) {
+                                    Text(isOwned ? "Đang sử dụng" : (isLower ? "Đã vượt cấp" : (plan.price == 0 ? "Kích hoạt sẵn" : "Mua gói \(plan.id) (\(plan.label))")))
+                                        .font(.subheadline.bold())
+                                        .frame(maxWidth: .infinity)
+                                        .padding(10)
+                                        .background((isOwned || isLower || plan.price == 0) ? Color.gray.opacity(0.25) : Color.blue)
+                                        .foregroundColor((isOwned || isLower || plan.price == 0) ? .secondary : .white)
+                                        .cornerRadius(10)
+                                }
+                                .disabled(isOwned || isLower || plan.price == 0)
+                            }
+                            .padding(14)
+                            .background(Color(UIColor.systemBackground))
+                            .cornerRadius(14)
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(isOwned ? Color.blue : Color.clear, lineWidth: 1.5))
+                        }
+                    }
+                    .padding(12)
+                }
+            } else if tab == 1 {
                 Form {
                     Section(header: Text("Chuyển Coin tới người dùng khác")) {
                         TextField("Username người nhận", text: $toUser)

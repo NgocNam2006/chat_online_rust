@@ -437,7 +437,8 @@ struct DrawerMenuSheet: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 4) {
                                     Text(user.displayName).font(.headline)
-                                    if user.isVerified {
+                                    MembershipBadgeView(tier: user.membershipTier)
+                                    if user.isVerified || user.membershipTier != "FREE" {
                                         Image(systemName: "checkmark.seal.fill").foregroundColor(.blue).font(.caption)
                                     }
                                 }

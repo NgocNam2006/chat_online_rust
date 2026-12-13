@@ -12,8 +12,8 @@ android {
         applicationId = pkgId
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "3.4-rust"
+        versionCode = 8
+        versionName = "3.5-rust"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

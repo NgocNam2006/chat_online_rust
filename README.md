@@ -1,19 +1,19 @@
-# Chat Online Rust (`v3.4-rust`)
+# Chat Online Rust (`v3.5-rust`)
 
 Ứng dụng mạng xã hội & trò chơi đa nền tảng với **lõi nghiệp vụ tập trung hoàn toàn trong Rust Core (`rust-core/`)**, dùng chung cho **Android**, **iOS**, và **Windows**, đồng bộ thời gian thực trên **Firebase (`chat-online-rust-747`)**.
 
-## Kiến trúc đa nền tảng (`v3.4-rust`)
+## Kiến trúc đa nền tảng (`v3.5-rust`)
 
-| Nền tảng | Giao diện & Runtime | Tích hợp Rust Core (`v3.4-rust`) | Dữ liệu Firebase (`chat-online-rust-747`) | Định dạng đóng gói |
+| Nền tảng | Giao diện & Runtime | Tích hợp Rust Core (`v3.5-rust`) | Dữ liệu Firebase (`chat-online-rust-747`) | Định dạng đóng gói |
 | :--- | :--- | :--- | :--- | :--- |
-| **Android** (`app/`) | Jetpack Compose Material 3 (Kotlin) | `libchat_online_rust.so` (JNI) | Firebase Android SDK + Rust Core | `Chat-Online-Rust-v3.4-rust.apk` |
-| **iOS** (`ios/`) | **SwiftUI** (chuẩn Apple, iOS 15+, không WebView) | `libchat_online_rust.a` (Static C-ABI) | **Firebase iOS SDK (SPM)** + Rust Core | `Chat-Online-Rust-v3.4-rust.ipa` |
-| **Windows** (`windows/`) | **Tauri v2** (WebView2 nguyên bản) | `chat_online_rust` (Rust Crate trực tiếp) | Firebase Web SDK + Rust Core | `Chat-Online-Rust-v3.4-rust-Setup.exe` (NSIS) |
+| **Android** (`app/`) | Jetpack Compose Material 3 (Kotlin) | `libchat_online_rust.so` (JNI) | Firebase Android SDK + Rust Core | `Chat-Online-Rust-v3.5-rust.apk` |
+| **iOS** (`ios/`) | **SwiftUI** (chuẩn Apple, iOS 15+, không WebView) | `libchat_online_rust.a` (Static C-ABI) | **Firebase iOS SDK (SPM)** + Rust Core | `Chat-Online-Rust-v3.5-rust.ipa` |
+| **Windows** (`windows/`) | **Tauri v2** (WebView2 nguyên bản) | `chat_online_rust` (Rust Crate trực tiếp) | Firebase Web SDK + Rust Core | `Chat-Online-Rust-v3.5-rust-Setup.exe` (NSIS) |
 
 ## Các module nghiệp vụ hợp nhất trong Rust Core (`rust-core/src/`)
 1. **Auth, Băm mật khẩu & Phiên (`auth.rs`, `security.rs`, `smtp.rs`):** SHA-256 (`sha2`), validate form đăng nhập/đăng ký, tạo Guest, sinh OTP 6 số & kiểm tra hết hạn, sinh secret Base32 2FA & xác thực TOTP (RFC 6238), gửi email OTP SMTP TLS.
 2. **Tầng dữ liệu Firestore (`firestore.rs`):** Client REST API v1 (`ureq` rustls) + bộ mã hoá/giải mã Document cho toàn bộ collection (`users`, `social_posts`, `stories`, `global_chat`, `private_chats`, `group_chats`, `community_groups`, `fanpages`, `friend_requests`, `system/config`, `user_wallets`, `wallet_transactions`, `wallet_orders`, `vouchers`, `doden_*`, `tienlen_rooms`).
-3. **Ví Coin, Thanh toán & Voucher (`wallet.rs`):** Kiểm tra số dư, tính cộng/trừ Coin, lập kế hoạch chuyển Coin 2 chiều (`wallet_transactions`), kiểm tra điều kiện/lượt dùng Voucher, tính lịch trả góp (`wallet_orders`).
+3. **Ví Coin, Thanh toán, Gói VIP & Voucher (`wallet.rs`):** Kiểm tra số dư, tính cộng/trừ Coin, lập kế hoạch chuyển Coin 2 chiều (`wallet_transactions`), **quản lý & xác thực mua 5 gói thành viên VIP (`FREE 0 Coin`, `PLUS 200,000 Coin`, `PRO 500,000 Coin`, `ULTRA 1,000,000 Coin`, `ULTIMATE 2,000,000 Coin`) + tự động cấp Tick xanh từ `PLUS` trở lên**, kiểm tra điều kiện/lượt dùng Voucher, tính lịch trả góp (`wallet_orders`).
 4. **Trò chơi (`doden.rs`, `tienlen.rs`):**
    - **Đỏ Đen 20s:** Đồng bộ phiên 20 giây, tung 3 xúc xắc, tính Tài/Xỉu, tính tiền thắng/thua & ngưỡng thông báo thắng lớn `>= 50,000,000 Coin`.
    - **Tiến Lên Miền Nam:** Chia 52 lá (2/3/4 người), quản lý lượt/vòng chơi, kiểm tra chặt bài, AI Bot, tính thưởng 4 thứ hạng (`+70%` Nhất / `+30%` Nhì / `-50%` Ba / `-100%` Bét).
@@ -114,10 +114,24 @@ Toàn bộ thông tin nhạy cảm (App ID, Project ID, Package ID, API Key, SMT
 
 ---
 
-## Tải xuống & Cài đặt (`v3.4-rust`)
+## Gói thành viên VIP (trong mục Đơn hàng và thanh toán)
 
-Tải trực tiếp các bản phát hành mới nhất tại [GitHub Releases (`v3.4-rust`)](https://github.com/NgocNam2006/chat_online_rust/releases/tag/v3.4-rust):
+Mỗi tài khoản hiển thị bảng hiệu gói ngay cạnh tên theo định dạng **`Tên | [BẢNG HIỆU] | ✓ Tick xanh`** trên cả Android, iOS và Windows (logic xác thực & tính giá tập trung trong `rust-core/src/wallet.rs`):
 
-- **Android:** Tải `Chat-Online-Rust-v3.4-rust.apk` và cài đặt trực tiếp.
-- **iOS:** Tải `Chat-Online-Rust-v3.4-rust.ipa` (unsigned) và cài qua AltStore / SideStore / Sideloadly / TrollStore.
-- **Windows:** Tải `Chat-Online-Rust-v3.4-rust-Setup.exe` và chạy trình cài đặt NSIS.
+| Gói | Giá | Bảng hiệu cạnh tên | Quyền lợi Tick xanh |
+| :--- | :--- | :--- | :--- |
+| **FREE** | `0 Coin` (kích hoạt sẵn) | Nền xám (`#64748B → #94A3B8`) | Không |
+| **PLUS** | `200,000 Coin` | Nền xanh lá (`#16A34A → #22C55E`) | ✅ Tự động kích hoạt |
+| **PRO** | `500,000 Coin` | Gradient Xanh Lam–Ngọc (`#2563EB → #06B6D4`) | ✅ Tự động kích hoạt |
+| **ULTRA** | `1,000,000 Coin` | Gradient Tím–Hồng rực rỡ (`#7C3AED → #EC4899 → #F43F5E`) | ✅ Tự động kích hoạt |
+| **ULTIMATE** | `2,000,000 Coin` | Gradient Đa sắc Hoàng Kim viền vàng (`#F59E0B → #EF4444 → #A855F7 → #06B6D4`) | ✅ Tự động kích hoạt |
+
+---
+
+## Tải xuống & Cài đặt (`v3.5-rust`)
+
+Tải trực tiếp các bản phát hành mới nhất tại [GitHub Releases (`v3.5-rust`)](https://github.com/NgocNam2006/chat_online_rust/releases/tag/v3.5-rust):
+
+- **Android:** Tải `Chat-Online-Rust-v3.5-rust.apk` và cài đặt trực tiếp.
+- **iOS:** Tải `Chat-Online-Rust-v3.5-rust.ipa` (unsigned) và cài qua AltStore / SideStore / Sideloadly / TrollStore.
+- **Windows:** Tải `Chat-Online-Rust-v3.5-rust-Setup.exe` và chạy trình cài đặt NSIS.

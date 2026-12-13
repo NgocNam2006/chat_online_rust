@@ -1021,6 +1021,52 @@ export async function createPageAd(user, page, { headline, bodyText, budgetVnd, 
   });
 }
 
+export async function purchaseMembershipPlan(user, currentTier, targetTier) {
+  const firestore = getDb();
+  const wRef = doc(firestore, "user_wallets", user.id);
+  const wSnap = await getDoc(wRef);
+  const w = wSnap.exists() ? wSnap.data() : { balanceVnd: 0, debtVnd: 0 };
+  const bal = Number(w.balanceVnd ?? w.balance ?? 0);
+  const now = Date.now();
+
+  let plan = null;
+  try {
+    const tauriInvoke = window.__TAURI__?.core?.invoke;
+    if (tauriInvoke) {
+      const raw = await tauriInvoke("plan_membership_purchase_rust", {
+        userId: user.id,
+        username: user.username || "",
+        currentTier: currentTier || "FREE",
+        targetTier,
+        currentBalance: bal,
+        nowMs: now
+      });
+      plan = JSON.parse(raw);
+    }
+  } catch (_) {}
+
+  if (!plan) {
+    const clean = String(targetTier || "FREE").toUpperCase();
+    const prices = { FREE: 0, PLUS: 200000, PRO: 500000, ULTRA: 1000000, ULTIMATE: 2000000 };
+    const price = prices[clean] ?? 0;
+    if (price <= 0) throw new Error("Gói FREE đã được kích hoạt sẵn miễn phí.");
+    if (bal < price) throw new Error(`Số dư không đủ! Cần ${price.toLocaleString("vi-VN")} Coin để mua gói ${clean}.`);
+    plan = { ok: true, targetTier: clean, priceCoin: price, newBalance: bal - price, grantsVerified: true };
+  }
+  if (!plan.ok) throw new Error(plan.error || "Không thể mua gói này.");
+
+  const newBal = Number(plan.newBalance);
+  const priceCoin = Number(plan.priceCoin);
+  const cleanTier = plan.targetTier;
+  const grantsVerified = Boolean(plan.grantsVerified);
+
+  await setDoc(wRef, { userId: user.id, balanceVnd: newBal, balance: newBal, updatedAt: now }, { merge: true });
+  await setDoc(doc(firestore, "users", user.id), { membershipTier: cleanTier, isVerified: grantsVerified }, { merge: true });
+  await setDoc(doc(firestore, "user_social_meta", user.id), { userId: user.id, membershipTier: cleanTier, isVerified: grantsVerified }, { merge: true });
+  await recordTx(user.id, "DEBIT", priceCoin, newBal, Number(w.debtVnd || 0), `Mua gói thành viên ${cleanTier}`, `Kích hoạt bảng hiệu ${cleanTier} + Tick xanh`, user.displayName);
+  return { tier: cleanTier, newBalance: newBal };
+}
+
 
 // ============================================================================
 // EMAIL OTP (ĐĂNG KÝ & QUÊN MẬT KHẨU)

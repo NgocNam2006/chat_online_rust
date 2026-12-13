@@ -99,6 +99,7 @@ data class ContentReport(
 data class UserSocialMeta(
     val userId: String = "",
     val isVerified: Boolean = false,
+    val membershipTier: String = "FREE",
     val pinnedPostId: String = "",
     val isProfileLocked: Boolean = false,
     val isProfessionalMode: Boolean = false,

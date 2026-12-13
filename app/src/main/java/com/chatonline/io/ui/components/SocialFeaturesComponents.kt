@@ -70,11 +70,59 @@ import java.util.Locale
 // =============================================================================
 
 @Composable
+fun MembershipTierBadge(
+    tier: String?,
+    modifier: Modifier = Modifier
+) {
+    val clean = (tier ?: "FREE").trim().uppercase().ifBlank { "FREE" }
+    val (brush, borderColor) = when (clean) {
+        "PLUS" -> androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xFF16A34A), Color(0xFF22C55E))
+        ) to Color(0xFF4ADE80)
+        "PRO" -> androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xFF2563EB), Color(0xFF06B6D4))
+        ) to Color(0xFF38BDF8)
+        "ULTRA" -> androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xFF7C3AED), Color(0xFFEC4899), Color(0xFFF43F5E))
+        ) to Color(0xFFF472B6)
+        "ULTIMATE" -> androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xFFF59E0B), Color(0xFFEF4444), Color(0xFFA855F7), Color(0xFF06B6D4))
+        ) to Color(0xFFFDE047)
+        else -> androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(Color(0xFF64748B), Color(0xFF94A3B8))
+        ) to Color(0xFF94A3B8)
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .padding(start = 5.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(brush)
+            .border(1.dp, borderColor, RoundedCornerShape(6.dp))
+            .padding(horizontal = 5.dp, vertical = 1.5.dp)
+    ) {
+        Text(
+            text = clean,
+            color = Color.White,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.5.sp,
+            lineHeight = 11.sp
+        )
+    }
+}
+
+@Composable
 fun VerifiedBadgeIcon(
     isVerified: Boolean,
     size: Dp = 15.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    membershipTier: String? = null
 ) {
+    if (membershipTier != null) {
+        MembershipTierBadge(tier = membershipTier)
+    }
     if (!isVerified) return
     Icon(
         imageVector = Icons.Default.Verified,

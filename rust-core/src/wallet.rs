@@ -107,3 +107,152 @@ pub fn calc_installment_plan(total_coin: f64, months: i32, interest_rate_pct: f6
     })
     .to_string()
 }
+
+pub fn normalize_membership_tier(tier: &str) -> &'static str {
+    match tier.trim().to_uppercase().as_str() {
+        "PLUS" => "PLUS",
+        "PRO" => "PRO",
+        "ULTRA" => "ULTRA",
+        "ULTIMATE" => "ULTIMATE",
+        _ => "FREE",
+    }
+}
+
+pub fn membership_tier_rank(tier: &str) -> i32 {
+    match normalize_membership_tier(tier) {
+        "FREE" => 0,
+        "PLUS" => 1,
+        "PRO" => 2,
+        "ULTRA" => 3,
+        "ULTIMATE" => 4,
+        _ => 0,
+    }
+}
+
+pub fn membership_tier_price(tier: &str) -> f64 {
+    match normalize_membership_tier(tier) {
+        "FREE" => 0.0,
+        "PLUS" => 200_000.0,
+        "PRO" => 500_000.0,
+        "ULTRA" => 1_000_000.0,
+        "ULTIMATE" => 2_000_000.0,
+        _ => 0.0,
+    }
+}
+
+/// Canonical 5-tier VIP membership catalog (FREE, PLUS, PRO, ULTRA, ULTIMATE)
+pub fn get_membership_plans_json() -> String {
+    json!([
+        {
+            "id": "FREE",
+            "name": "FREE",
+            "priceCoin": 0,
+            "rank": 0,
+            "grantsVerified": false,
+            "colors": ["#64748B", "#94A3B8"],
+            "borderColor": "#94A3B8",
+            "description": "Gói mặc định kích hoạt sẵn (0 Coin) • Bảng hiệu xám"
+        },
+        {
+            "id": "PLUS",
+            "name": "PLUS",
+            "priceCoin": 200000,
+            "rank": 1,
+            "grantsVerified": true,
+            "colors": ["#16A34A", "#22C55E"],
+            "borderColor": "#4ADE80",
+            "description": "200,000 Coin • Bảng hiệu xanh lá + Kích hoạt Tick xanh"
+        },
+        {
+            "id": "PRO",
+            "name": "PRO",
+            "priceCoin": 500000,
+            "rank": 2,
+            "grantsVerified": true,
+            "colors": ["#2563EB", "#06B6D4"],
+            "borderColor": "#38BDF8",
+            "description": "500,000 Coin • Bảng hiệu Gradient Xanh Lam-Ngọc + Tick xanh"
+        },
+        {
+            "id": "ULTRA",
+            "name": "ULTRA",
+            "priceCoin": 1000000,
+            "rank": 3,
+            "grantsVerified": true,
+            "colors": ["#7C3AED", "#EC4899", "#F43F5E"],
+            "borderColor": "#F472B6",
+            "description": "1,000,000 Coin • Bảng hiệu Gradient Tím-Hồng rực rỡ + Tick xanh"
+        },
+        {
+            "id": "ULTIMATE",
+            "name": "ULTIMATE",
+            "priceCoin": 2000000,
+            "rank": 4,
+            "grantsVerified": true,
+            "colors": ["#F59E0B", "#EF4444", "#A855F7", "#06B6D4"],
+            "borderColor": "#FDE047",
+            "description": "2,000,000 Coin • Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Tick xanh"
+        }
+    ])
+    .to_string()
+}
+
+/// Validate and plan a VIP membership purchase (deducts Coin, sets tier, enables blue checkmark for PLUS+)
+pub fn plan_membership_purchase(
+    user_id: &str,
+    username: &str,
+    current_tier: &str,
+    target_tier: &str,
+    current_balance: f64,
+    now_ms: i64,
+) -> String {
+    if user_id.trim().is_empty() {
+        return json!({ "ok": false, "error": "Vui lòng đăng nhập tài khoản chính để mua gói." }).to_string();
+    }
+    let cur = normalize_membership_tier(current_tier);
+    let tgt = normalize_membership_tier(target_tier);
+    let cur_rank = membership_tier_rank(cur);
+    let tgt_rank = membership_tier_rank(tgt);
+
+    if tgt == "FREE" {
+        return json!({ "ok": false, "error": "Gói FREE đã được kích hoạt sẵn miễn phí." }).to_string();
+    }
+    if cur == tgt {
+        return json!({ "ok": false, "error": format!("Bạn đang sở hữu gói {} rồi.", tgt) }).to_string();
+    }
+    if tgt_rank < cur_rank {
+        return json!({ "ok": false, "error": format!("Bạn đang dùng gói {} cao hơn gói {}.", cur, tgt) }).to_string();
+    }
+
+    let price = membership_tier_price(tgt);
+    if !current_balance.is_finite() || current_balance < price {
+        return json!({
+            "ok": false,
+            "error": format!("Số dư không đủ! Cần {} Coin để mua gói {}.", price as i64, tgt)
+        })
+        .to_string();
+    }
+
+    let grants_verified = tgt_rank >= 1;
+    let new_balance = current_balance - price;
+    json!({
+        "ok": true,
+        "targetTier": tgt,
+        "priceCoin": price,
+        "newBalance": new_balance,
+        "grantsVerified": grants_verified,
+        "txDoc": {
+            "userId": user_id,
+            "type": "membership_purchase",
+            "amount": -price,
+            "description": format!("Mua gói thành viên {} ({})", tgt, username),
+            "createdAt": now_ms
+        },
+        "userPatch": {
+            "membershipTier": tgt,
+            "isVerified": grants_verified
+        }
+    })
+    .to_string()
+}
+

@@ -417,6 +417,14 @@ fun OrdersAndPaymentsDialog(
                     }
                     item {
                         FilterChip(
+                            selected = activeTab == 4,
+                            onClick = { activeTab = 4 },
+                            leadingIcon = { Icon(Icons.Default.WorkspacePremium, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text("Mua Gói (VIP)", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                        )
+                    }
+                    item {
+                        FilterChip(
                             selected = activeTab == 2,
                             onClick = { activeTab = 2 },
                             leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp)) },
@@ -500,6 +508,15 @@ fun OrdersAndPaymentsDialog(
                         allUsers = allUsers,
                         verifiedMap = verifiedMap,
                         onGoToHistory = { activeTab = 3 }
+                    )
+
+                    4 -> MembershipPlansTab(
+                        currentUser = currentUser,
+                        wallet = wallet,
+                        currentTier = verifiedMap[currentUser.id]?.membershipTier
+                            ?.takeIf { it.isNotBlank() && it != "FREE" }
+                            ?: currentUser.membershipTier,
+                        isRestricted = isRestricted
                     )
 
                     else -> WalletHistoryAndOrdersTab(
@@ -1972,4 +1989,161 @@ private fun TransferMoneyTab(
         )
     }
 }
+
+private data class VipPlanUi(
+    val id: String,
+    val priceCoin: Long,
+    val priceLabel: String,
+    val rank: Int,
+    val grantsVerified: Boolean,
+    val description: String
+)
+
+@Composable
+private fun MembershipPlansTab(
+    currentUser: UserAccount,
+    wallet: UserWallet,
+    currentTier: String,
+    isRestricted: Boolean
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val normalizedCurrent = currentTier.trim().uppercase().ifBlank { "FREE" }
+    val currentRank = when (normalizedCurrent) {
+        "PLUS" -> 1
+        "PRO" -> 2
+        "ULTRA" -> 3
+        "ULTIMATE" -> 4
+        else -> 0
+    }
+    var busyTier by remember { mutableStateOf<String?>(null) }
+    var feedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
+    val plans = remember {
+        listOf(
+            VipPlanUi("FREE", 0L, "0 Coin (Miễn phí)", 0, false, "Kích hoạt sẵn • Bảng hiệu xám cạnh tên"),
+            VipPlanUi("PLUS", 200_000L, "200,000 Coin", 1, true, "Bảng hiệu xanh lá nổi bật + Kích hoạt Tick xanh"),
+            VipPlanUi("PRO", 500_000L, "500,000 Coin", 2, true, "Bảng hiệu Gradient Xanh Lam-Ngọc + Kích hoạt Tick xanh"),
+            VipPlanUi("ULTRA", 1_000_000L, "1,000,000 Coin", 3, true, "Bảng hiệu Gradient Tím-Hồng rực rỡ + Kích hoạt Tick xanh"),
+            VipPlanUi("ULTIMATE", 2_000_000L, "2,000,000 Coin", 4, true, "Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Kích hoạt Tick xanh")
+        )
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Gói thành viên hiện tại của bạn", fontSize = 12.sp, color = Color(0xFF64748B))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(currentUser.displayName, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        VerifiedBadgeIcon(
+                            isVerified = currentRank >= 1,
+                            size = 16.dp,
+                            membershipTier = normalizedCurrent
+                        )
+                    }
+                    Text(
+                        text = "Số dư ví: ${WalletRepository.formatVnd(wallet.balanceVnd)}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldPrimary
+                    )
+                }
+            }
+        }
+
+        feedback?.let { (isOk, msg) ->
+            item {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isOk) EmeraldPrimary.copy(alpha = 0.14f) else DangerRed.copy(alpha = 0.14f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = msg,
+                        color = if (isOk) EmeraldPrimary else DangerRed,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+        }
+
+        items(plans, key = { it.id }) { plan ->
+            val isOwned = normalizedCurrent == plan.id
+            val isLower = plan.rank < currentRank
+            val canBuy = !isOwned && !isLower && plan.priceCoin > 0L && !isRestricted && busyTier == null
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                border = if (isOwned) BorderStroke(1.5.dp, FacebookBlue) else null,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Text(currentUser.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            VerifiedBadgeIcon(
+                                isVerified = plan.grantsVerified,
+                                size = 15.dp,
+                                membershipTier = plan.id
+                            )
+                        }
+                        Text(
+                            text = plan.priceLabel,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp,
+                            color = if (plan.priceCoin == 0L) Color(0xFF64748B) else AmberAccent
+                        )
+                    }
+                    Text(plan.description, fontSize = 12.sp, color = Color(0xFF64748B))
+                    Button(
+                        enabled = canBuy,
+                        onClick = {
+                            busyTier = plan.id
+                            feedback = null
+                            scope.launch {
+                                WalletRepository.purchaseMembershipPlan(
+                                    buyer = currentUser,
+                                    currentTier = normalizedCurrent,
+                                    targetTier = plan.id
+                                ).onSuccess {
+                                    val msg = "Chúc mừng! Đã kích hoạt gói ${plan.id} + Tick xanh!"
+                                    feedback = true to msg
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }.onFailure { err ->
+                                    val msg = err.message ?: "Mua gói thất bại"
+                                    feedback = false to msg
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }
+                                busyTier = null
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = FacebookBlue),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val btnText = when {
+                            busyTier == plan.id -> "Đang xử lý..."
+                            isOwned -> "Đang sử dụng"
+                            isLower -> "Đã vượt cấp"
+                            plan.priceCoin == 0L -> "Kích hoạt sẵn"
+                            else -> "Mua gói ${plan.id} (${plan.priceLabel})"
+                        }
+                        Text(btnText, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
 

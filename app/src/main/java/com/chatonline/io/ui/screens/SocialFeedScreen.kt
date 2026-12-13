@@ -654,6 +654,7 @@ fun SocialFeedScreen(
                 val postExtra = postExtrasMap[post.id]
                 val feedPoll = feedPollsMap[post.id]
                 val isVerifiedAuthor = userMetaMap[post.authorId]?.isVerified == true
+                val authorTier = userMetaMap[post.authorId]?.membershipTier?.takeIf { it.isNotBlank() } ?: "FREE"
                 val isPinnedByAuthor = post.authorId == currentUser.id && myPinnedPostId == post.id
 
                 SocialPostCard(
@@ -671,6 +672,7 @@ fun SocialFeedScreen(
                     },
                     onOpenReactionsList = { reactionBreakdownPost = post },
                     isVerifiedAuthor = isVerifiedAuthor,
+                    authorTier = authorTier,
                     isPinned = isPinnedByAuthor,
                     isBookmarked = isBookmarked,
                     onToggleBookmark = {
@@ -1100,6 +1102,7 @@ fun SocialPostCard(
     onDeletePost: () -> Unit,
     postExtra: PostExtraData? = null,
     isVerifiedAuthor: Boolean = false,
+    authorTier: String = "FREE",
     isPinned: Boolean = false,
     isBookmarked: Boolean = false,
     onToggleBookmark: (() -> Unit)? = null,
@@ -1236,7 +1239,11 @@ fun SocialPostCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        VerifiedBadgeIcon(isVerified = isVerifiedAuthor, size = 15.dp)
+                        VerifiedBadgeIcon(
+                            isVerified = isVerifiedAuthor,
+                            size = 15.dp,
+                            membershipTier = authorTier
+                        )
                     }
                     val taggedNames = postExtra?.taggedUserNames.orEmpty()
                     val statusLine = buildString {

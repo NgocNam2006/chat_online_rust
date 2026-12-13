@@ -23,6 +23,8 @@ object RustCoreBridge {
     private external fun nativeGenerateTotpSecret(seedMs: Long): String
     private external fun nativeValidateRegister(username: String, displayName: String, email: String, password: String, requireEmail: Boolean): String
     private external fun nativePlanCoinTransfer(senderId: String, senderName: String, senderBalance: Double, targetId: String, targetName: String, amount: Double, note: String, nowMs: Long): String
+    private external fun nativeGetMembershipPlans(): String
+    private external fun nativePlanMembershipPurchase(userId: String, username: String, currentTier: String, targetTier: String, currentBalance: Double, nowMs: Long): String
     private external fun nativeDoDenRoundState(nowMs: Long): String
     private external fun nativeDoDenSettleBet(betSide: String, betAmount: Double, d1: Int, d2: Int, d3: Int, playerName: String): String
     private external fun nativeTienLenDealHands(numPlayers: Int, seedMs: Long): String
@@ -36,7 +38,7 @@ object RustCoreBridge {
     private external fun nativeFirestoreGetDoc(projectId: String, apiKey: String, docPath: String): String
 
     fun engineVersion(): String =
-        if (loaded) runCatching { nativeEngineVersion() }.getOrDefault("v3.4-rust") else "v3.4-rust"
+        if (loaded) runCatching { nativeEngineVersion() }.getOrDefault("v3.5-rust") else "v3.5-rust"
 
     fun verifyTotp(secret: String, code: String): Boolean? =
         if (loaded) runCatching { nativeVerifyTotp(secret, code) }.getOrNull() else null
@@ -102,4 +104,19 @@ object RustCoreBridge {
 
     fun firestoreGetDocJson(projectId: String, apiKey: String, docPath: String): String? =
         if (loaded) runCatching { nativeFirestoreGetDoc(projectId, apiKey, docPath) }.getOrNull() else null
+
+    fun getMembershipPlansJson(): String? =
+        if (loaded) runCatching { nativeGetMembershipPlans() }.getOrNull() else null
+
+    fun planMembershipPurchaseJson(
+        userId: String,
+        username: String,
+        currentTier: String,
+        targetTier: String,
+        currentBalance: Double,
+        nowMs: Long = System.currentTimeMillis()
+    ): String? =
+        if (loaded) runCatching {
+            nativePlanMembershipPurchase(userId, username, currentTier, targetTier, currentBalance, nowMs)
+        }.getOrNull() else null
 }

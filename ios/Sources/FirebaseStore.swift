@@ -19,6 +19,7 @@ struct AppUser: Identifiable, Codable, Equatable {
     var twoFactorEnabled: Bool
     var twoFactorSecret: String
     var bio: String
+    var membershipTier: String = "FREE"
 
     var isAdmin: Bool { role.uppercased() == "ADMIN" }
     var isCollaborator: Bool { role.uppercased() == "COLLABORATOR" }
@@ -117,7 +118,7 @@ struct UpdateInfo {
 // MARK: - Native Firebase iOS SDK Store (100% compatible with Android Firestore schema)
 
 final class FirebaseStore: ObservableObject {
-    static let currentVersion = "v3.4-rust"
+    static let currentVersion = "v3.5-rust"
     static let githubRepo = "NgocNam2006/chat_online_rust"
     // Exact Android DonateScreen.kt bank details
     static let donateBankName = "Vietcombank"
@@ -1016,6 +1017,62 @@ final class FirebaseStore: ObservableObject {
         }.resume()
     }
 
+    // MARK: - VIP Membership Plans (Rust Core validated)
+
+    func tierForUser(_ userId: String) -> String {
+        if let u = allUsers.first(where: { $0.id == userId }), !u.membershipTier.isEmpty {
+            return u.membershipTier.uppercased()
+        }
+        if currentUser?.id == userId, let t = currentUser?.membershipTier, !t.isEmpty {
+            return t.uppercased()
+        }
+        return "FREE"
+    }
+
+    func purchaseMembershipPlan(targetTier: String, completion: @escaping (Bool, String) -> Void) {
+        guard let db = db, let user = currentUser, !user.isGuest else {
+            completion(false, "Vui lòng đăng nhập tài khoản chính để mua gói.")
+            return
+        }
+        let planStr = RustBridge.planMembershipPurchaseJson(
+            userId: user.id,
+            username: user.username,
+            currentTier: user.membershipTier,
+            targetTier: targetTier,
+            currentBalance: walletBalance,
+            nowMs: Self.nowMs
+        )
+        guard let data = planStr.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            completion(false, "Lỗi xử lý gói thành viên.")
+            return
+        }
+        if (json["ok"] as? Bool) != true {
+            completion(false, json["error"] as? String ?? "Không thể mua gói này.")
+            return
+        }
+        let price = json["priceCoin"] as? Double ?? 0
+        let cleanTier = json["targetTier"] as? String ?? targetTier.uppercased()
+        let grantsVerified = json["grantsVerified"] as? Bool ?? true
+
+        adjustBalance(delta: -price, description: "Mua gói thành viên \(cleanTier)", type: "membership_purchase")
+        db.collection("users").document(user.id).setData([
+            "membershipTier": cleanTier,
+            "isVerified": grantsVerified
+        ], merge: true)
+        db.collection("user_social_meta").document(user.id).setData([
+            "userId": user.id,
+            "membershipTier": cleanTier,
+            "isVerified": grantsVerified
+        ], merge: true)
+        var updated = user
+        updated.membershipTier = cleanTier
+        updated.isVerified = grantsVerified
+        currentUser = updated
+        saveSession(updated)
+        completion(true, "Chúc mừng! Đã kích hoạt gói \(cleanTier) + Tick xanh!")
+    }
+
     // MARK: - Helpers
 
     private static func parseUser(id: String, data: [String: Any]) -> AppUser {
@@ -1031,7 +1088,8 @@ final class FirebaseStore: ObservableObject {
             friendIds: (data["friendIds"] as? [String]) ?? (data["friends"] as? [String]) ?? [],
             twoFactorEnabled: data["twoFactorEnabled"] as? Bool ?? false,
             twoFactorSecret: data["twoFactorSecret"] as? String ?? "",
-            bio: data["bio"] as? String ?? ""
+            bio: data["bio"] as? String ?? "",
+            membershipTier: (data["membershipTier"] as? String ?? "FREE").uppercased()
         )
     }
 }

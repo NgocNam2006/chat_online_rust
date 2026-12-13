@@ -1218,4 +1218,99 @@ object WalletRepository {
         )
         updated
     }
+
+    /**
+     * Mua gói thành viên VIP (FREE / PLUS / PRO / ULTRA / ULTIMATE) — toàn bộ logic kiểm tra & tính giá nằm trong Rust Core.
+     * Từ PLUS trở lên tự động kích hoạt Tick xanh (isVerified = true).
+     */
+    suspend fun purchaseMembershipPlan(
+        buyer: UserAccount,
+        currentTier: String,
+        targetTier: String
+    ): Result<UserWallet> = runCatching {
+        val now = System.currentTimeMillis()
+        val cur = getWalletOnce(buyer.id)
+        if (cur.isMoneyRestricted(now)) {
+            writeWallet(cur.copy(badDebtFlag = true))
+            error("Tài khoản đang bị hạn chế tạm thời do trễ hạn trả góp. Vui lòng thanh toán đủ nợ trước!")
+        }
+
+        val planJsonStr = RustCoreBridge.planMembershipPurchaseJson(
+            userId = buyer.id,
+            username = buyer.username,
+            currentTier = currentTier,
+            targetTier = targetTier,
+            currentBalance = cur.balanceVnd.toDouble(),
+            nowMs = now
+        )
+        val priceCoin: Long
+        val cleanTarget: String
+        val grantsVerified: Boolean
+        if (!planJsonStr.isNullOrBlank()) {
+            val obj = org.json.JSONObject(planJsonStr)
+            if (!obj.optBoolean("ok", false)) {
+                error(obj.optString("error", "Không thể mua gói này."))
+            }
+            priceCoin = obj.optDouble("priceCoin", 0.0).toLong()
+            cleanTarget = obj.optString("targetTier", targetTier.uppercase())
+            grantsVerified = obj.optBoolean("grantsVerified", true)
+        } else {
+            cleanTarget = targetTier.trim().uppercase()
+            priceCoin = when (cleanTarget) {
+                "PLUS" -> 200_000L
+                "PRO" -> 500_000L
+                "ULTRA" -> 1_000_000L
+                "ULTIMATE" -> 2_000_000L
+                else -> error("Gói FREE đã kích hoạt sẵn miễn phí.")
+            }
+            require(cur.balanceVnd >= priceCoin) { "Số dư không đủ (cần ${formatVnd(priceCoin)})!" }
+            grantsVerified = true
+        }
+
+        val newBal = cur.balanceVnd - priceCoin
+        val updated = cur.copy(balanceVnd = newBal, updatedAt = now)
+        writeWallet(updated)
+
+        val userUpdate = hashMapOf<String, Any>(
+            "membershipTier" to cleanTarget,
+            "isVerified" to grantsVerified
+        )
+        db.collection("users").document(buyer.id).set(userUpdate, SetOptions.merge()).await()
+        db.collection("user_social_meta").document(buyer.id).set(
+            hashMapOf<String, Any>(
+                "userId" to buyer.id,
+                "membershipTier" to cleanTarget,
+                "isVerified" to grantsVerified
+            ),
+            SetOptions.merge()
+        ).await()
+
+        recordTransaction(
+            userId = buyer.id,
+            type = "DEBIT",
+            amountVnd = priceCoin,
+            balanceAfterVnd = newBal,
+            debtAfterVnd = cur.debtVnd,
+            title = "Mua gói thành viên $cleanTarget",
+            note = "Kích hoạt bảng hiệu $cleanTarget + Tick xanh",
+            actorName = buyer.displayName
+        )
+        recordOrder(
+            userId = buyer.id,
+            userName = buyer.displayName,
+            orderType = "MEMBERSHIP_$cleanTarget",
+            targetId = buyer.id,
+            targetName = buyer.displayName,
+            serviceDetail = "Gói thành viên $cleanTarget (Bảng hiệu + Tick xanh)",
+            quantity = 1,
+            amountVnd = priceCoin,
+            paymentMode = "BALANCE",
+            status = "COMPLETED"
+        )
+        sendWalletNotification(
+            userId = buyer.id,
+            message = "Chúc mừng! Bạn đã nâng cấp lên gói $cleanTarget và kích hoạt huy hiệu Tick xanh!"
+        )
+        updated
+    }
 }

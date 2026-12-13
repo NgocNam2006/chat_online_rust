@@ -444,7 +444,11 @@ fun ProfileScreen(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        VerifiedBadgeIcon(isVerified = isProfileVerified, size = 20.dp)
+                        VerifiedBadgeIcon(
+                            isVerified = isProfileVerified,
+                            size = 20.dp,
+                            membershipTier = profileUser.membershipTier
+                        )
                     }
                     Text(
                         text = "@${profileUser.username}",

@@ -564,6 +564,39 @@ export function buildOrdersOverlayHtml(state, helpers) {
           </div>`).join("") || `<div class="card card-pad" style="text-align:center;color:var(--text-muted);">Chưa có đơn hàng nào.</div>`}`;
   }
 
+  if (tab === 4) {
+    const curTier = String(state.userMeta[me.id]?.membershipTier || me.membershipTier || "FREE").toUpperCase();
+    const rankMap = { FREE: 0, PLUS: 1, PRO: 2, ULTRA: 3, ULTIMATE: 4 };
+    const curRank = rankMap[curTier] ?? 0;
+    const plans = [
+      { id: "FREE", price: 0, label: "0 Coin (Miễn phí)", rank: 0, desc: "Kích hoạt sẵn • Bảng hiệu xám cạnh tên" },
+      { id: "PLUS", price: 200000, label: "200,000 Coin", rank: 1, desc: "Bảng hiệu xanh lá nổi bật + Kích hoạt Tick xanh" },
+      { id: "PRO", price: 500000, label: "500,000 Coin", rank: 2, desc: "Bảng hiệu Gradient Xanh Lam-Ngọc + Kích hoạt Tick xanh" },
+      { id: "ULTRA", price: 1000000, label: "1,000,000 Coin", rank: 3, desc: "Bảng hiệu Gradient Tím-Hồng rực rỡ + Kích hoạt Tick xanh" },
+      { id: "ULTIMATE", price: 2000000, label: "2,000,000 Coin", rank: 4, desc: "Bảng hiệu Đa sắc Hoàng Kim cao cấp nhất + Kích hoạt Tick xanh" }
+    ];
+    body = `
+      <div class="card card-pad" style="margin-bottom:10px;">
+        <div style="font-size:12px;color:var(--text-muted);">Gói thành viên hiện tại của bạn</div>
+        <div style="font-size:16px;font-weight:800;margin-top:4px;">${esc(me.displayName)}<span class="vip-badge vip-${curTier}">${curTier}</span>${curRank >= 1 ? `<span class="material-symbols-rounded verified-icon">verified</span>` : ""}</div>
+      </div>
+      ${plans.map((p) => {
+        const isOwned = curTier === p.id;
+        const isLower = p.rank < curRank;
+        const disabled = isOwned || isLower || p.price === 0;
+        const btnLabel = isOwned ? "Đang sử dụng" : (isLower ? "Đã vượt cấp" : (p.price === 0 ? "Kích hoạt sẵn" : `Mua gói ${p.id} (${p.label})`));
+        return `
+          <div class="card card-pad" style="margin-bottom:10px;${isOwned ? "border:1.5px solid var(--primary);" : ""}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="font-weight:700;font-size:14px;">${esc(me.displayName)}<span class="vip-badge vip-${p.id}">${p.id}</span>${p.rank >= 1 ? `<span class="material-symbols-rounded verified-icon">verified</span>` : ""}</div>
+              <strong style="color:${p.price === 0 ? "var(--text-muted)" : "var(--amber)"};">${p.label}</strong>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin:6px 0 10px;">${p.desc}</div>
+            <button class="btn ${disabled ? "btn-soft" : "btn-primary"}" style="width:100%;" data-buy-vip="${p.id}" ${disabled ? "disabled" : ""}>${btnLabel}</button>
+          </div>`;
+      }).join("")}`;
+  }
+
   return `
     <div class="overlay-page">
       <div class="overlay-inner">
@@ -580,6 +613,7 @@ export function buildOrdersOverlayHtml(state, helpers) {
           <div class="chips-row">
             <button class="chip ${tab === 0 ? "active" : ""}" data-wo-tab="0">💳 Ví & Nạp tiền</button>
             <button class="chip ${tab === 1 ? "active" : ""}" data-wo-tab="1">🛒 Dịch vụ Tick xanh & Buff</button>
+            <button class="chip ${tab === 4 ? "active" : ""}" data-wo-tab="4">👑 Mua Gói (VIP)</button>
             <button class="chip ${tab === 2 ? "active" : ""}" data-wo-tab="2">💸 Chuyển tiền</button>
             <button class="chip ${tab === 3 ? "active" : ""}" data-wo-tab="3">🕒 Lịch sử (${state.walletTx.length})</button>
           </div>

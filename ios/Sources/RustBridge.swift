@@ -8,7 +8,30 @@ enum RustBridge {
     }
 
     static func engineVersion() -> String {
-        takeString(rust_engine_version(), fallback: "v3.4-rust")
+        takeString(rust_engine_version(), fallback: "v3.5-rust")
+    }
+
+    static func getMembershipPlansJson() -> String {
+        takeString(rust_get_membership_plans(), fallback: "[]")
+    }
+
+    static func planMembershipPurchaseJson(
+        userId: String,
+        username: String,
+        currentTier: String,
+        targetTier: String,
+        currentBalance: Double,
+        nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+    ) -> String {
+        userId.withCString { uidPtr in
+            username.withCString { uPtr in
+                currentTier.withCString { cPtr in
+                    targetTier.withCString { tPtr in
+                        takeString(rust_plan_membership_purchase(uidPtr, uPtr, cPtr, tPtr, currentBalance, nowMs))
+                    }
+                }
+            }
+        }
     }
 
     static func sha256(_ input: String) -> String {

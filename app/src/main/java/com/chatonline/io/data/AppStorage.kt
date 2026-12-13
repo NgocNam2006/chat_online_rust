@@ -121,6 +121,7 @@ class AppStorage(private val context: Context) {
             role = role,
             isBanned = doc.getBoolean("isBanned") ?: false,
             isChatBanned = doc.getBoolean("isChatBanned") ?: false,
+            membershipTier = doc.getString("membershipTier")?.takeIf { it.isNotBlank() }?.uppercase() ?: "FREE",
             lastActive = doc.getLong("lastActive") ?: 0L,
             createdAt = doc.getLong("createdAt") ?: 0L
         )

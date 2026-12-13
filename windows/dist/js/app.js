@@ -208,8 +208,18 @@ function avatarHtml(avatarUrl, size = 40) {
   return `<div class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.48)}px;">${esc(val)}</div>`;
 }
 
+function vipBadgeHtml(tier) {
+  const clean = String(tier || "FREE").trim().toUpperCase() || "FREE";
+  const safe = ["FREE", "PLUS", "PRO", "ULTRA", "ULTIMATE"].includes(clean) ? clean : "FREE";
+  return `<span class="vip-badge vip-${safe}">${safe}</span>`;
+}
+
 function verifiedHtml(userId) {
-  return state.userMeta[userId]?.isVerified ? `<span class="material-symbols-rounded verified-icon">verified</span>` : "";
+  const meta = state.userMeta[userId];
+  const userObj = state.allUsers.find((u) => u.id === userId);
+  const tier = (meta?.membershipTier || userObj?.membershipTier || "FREE").toUpperCase();
+  const isVer = Boolean(meta?.isVerified || userObj?.isVerified || tier !== "FREE");
+  return `${vipBadgeHtml(tier)}${isVer ? `<span class="material-symbols-rounded verified-icon">verified</span>` : ""}`;
 }
 
 function applyTheme() {
@@ -1143,10 +1153,10 @@ function buildSettingsHtml() {
         <div style="font-weight:800;font-size:15px;">🔄 Cập nhật ứng dụng (GitHub)</div>
         ${state.updateInfo?.hasUpdate
           ? `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(239,68,68,0.18);color:#f87171;">Mới: ${esc(state.updateInfo.latestVersion)}</span>`
-          : `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(16,185,129,0.16);color:#34d399;">v3.4-rust</span>`}
+          : `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(16,185,129,0.16);color:#34d399;">v3.5-rust</span>`}
       </div>
       <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
-        Phiên bản hiện tại: <strong>v3.4-rust</strong> (Windows PC)
+        Phiên bản hiện tại: <strong>v3.5-rust</strong> (Windows PC)
         ${state.updateInfo ? `<br/>Bản mới nhất trên GitHub: <strong>${esc(state.updateInfo.latestVersion)}</strong>` : ""}
         ${state.updateError ? `<br/><span style="color:#f87171;">${esc(state.updateError)}</span>` : ""}
       </div>
@@ -2054,7 +2064,7 @@ function wireAllEvents() {
     openModal("Nơi bạn đăng nhập", `
       <div class="card-inner" style="margin-bottom:10px;">
         <strong>🌐 Trình duyệt Web hiện tại</strong>
-        <div style="font-size:12px;color:var(--emerald);">Đang hoạt động • Chat Online v3.4-rust</div>
+        <div style="font-size:12px;color:var(--emerald);">Đang hoạt động • Chat Online v3.5-rust</div>
       </div>
       ${sessions.map((s) => `
         <div class="card-inner" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -2681,6 +2691,21 @@ function wireAllEvents() {
     catch (err) { toast(err.message); }
   });
   document.querySelectorAll("[data-wo-tab]").forEach((el) => { el.onclick = () => { state.ordersTab = Number(el.dataset.woTab); render(); }; });
+  document.querySelectorAll("[data-buy-vip]").forEach((el) => {
+    el.onclick = async () => {
+      const targetTier = el.dataset.buyVip;
+      const curTier = String(state.userMeta[me.id]?.membershipTier || me.membershipTier || "FREE").toUpperCase();
+      el.disabled = true;
+      try {
+        await fb.purchaseMembershipPlan(me, curTier, targetTier);
+        toast(`Chúc mừng! Đã nâng cấp gói ${targetTier} + Tick xanh!`);
+        render();
+      } catch (err) {
+        toast(err?.message || "Mua gói thất bại!");
+        el.disabled = false;
+      }
+    };
+  });
   document.querySelectorAll("[data-woh-sub]").forEach((el) => { el.onclick = () => { state.ordersHistSub = Number(el.dataset.wohSub); render(); }; });
   document.querySelectorAll("[data-wot-type]").forEach((el) => { el.onclick = () => { state.woTickType = el.dataset.wotType; render(); }; });
   byId("wo-buy-tick-btn", async () => {
@@ -2892,7 +2917,7 @@ if (fb.initFirebase()) bootAfterFirebase();
 else render();
 
 
-const APP_CURRENT_VERSION = "3.4-rust";
+const APP_CURRENT_VERSION = "3.5-rust";
 const GH_LATEST_API = "https://api.github.com/repos/NgocNam2006/chat_online_rust/releases/latest";
 const GH_RELEASES_URL = "https://github.com/NgocNam2006/chat_online_rust/releases";
 

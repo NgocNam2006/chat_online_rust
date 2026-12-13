@@ -2565,7 +2565,11 @@ private fun GroupRoomChatPane(
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF475569)
                                         )
-                                        VerifiedBadgeIcon(isVerified = userMetaMap[msg.senderId]?.isVerified == true, size = 12.dp)
+                                        VerifiedBadgeIcon(
+                                            isVerified = userMetaMap[msg.senderId]?.isVerified == true,
+                                            size = 12.dp,
+                                            membershipTier = userMetaMap[msg.senderId]?.membershipTier ?: "FREE"
+                                        )
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                 }

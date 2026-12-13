@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Chat Online Rust",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "identifier": "com.chatonline.io",
   "build": {
     "frontendDist": "../dist"
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Chat Online Rust v3.4-rust",
+        "title": "Chat Online Rust v3.5-rust",
         "width": 1120,
         "height": 760,
         "minWidth": 420,

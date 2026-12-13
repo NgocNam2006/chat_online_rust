@@ -368,6 +368,7 @@ object SocialRepository {
                     map[doc.id] = UserSocialMeta(
                         userId = doc.id,
                         isVerified = doc.getBoolean("isVerified") ?: false,
+                        membershipTier = doc.getString("membershipTier")?.takeIf { it.isNotBlank() }?.uppercase() ?: "FREE",
                         pinnedPostId = doc.getString("pinnedPostId").orEmpty(),
                         isProfileLocked = doc.getBoolean("isProfileLocked") ?: false,
                         isProfessionalMode = doc.getBoolean("isProfessionalMode") ?: false,
