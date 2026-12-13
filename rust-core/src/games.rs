@@ -536,7 +536,8 @@ fn advance_bots_if_needed(room: &mut Value) {
             .map(|a| a.iter().filter_map(|x| x.as_i64().map(|v| v as i32)).collect())
             .unwrap_or_default();
 
-        if let Some(mv) = tienlen::choose_bot_move(&hand, &table) {
+        let mv = tienlen::choose_bot_move(&hand, &table);
+        if !mv.is_empty() {
             let mut next_hand = hand;
             for c in &mv {
                 if let Some(pos) = next_hand.iter().position(|x| x == c) {

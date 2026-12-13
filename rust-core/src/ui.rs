@@ -3,7 +3,6 @@ use crate::games;
 use crate::social;
 use crate::state::{state, take_flash, UserSession};
 use crate::wallet;
-use serde_json::Value;
 
 pub fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
