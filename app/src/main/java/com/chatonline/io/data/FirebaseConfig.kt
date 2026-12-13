@@ -39,8 +39,10 @@ object FirebaseConfig {
                     .setApiKey(apiKey)
                     .setApplicationId(appId)
                     .setProjectId(projectId)
+                    .setGcmSenderId("573246024457")
+                    .setStorageBucket("chat-online-rust-747.firebasestorage.app")
                     .build()
-                FirebaseApp.initializeApp(context, options)
+                FirebaseApp.initializeApp(context.applicationContext, options)
                 true
             } catch (_: Exception) {
                 false

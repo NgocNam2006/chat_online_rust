@@ -98,6 +98,7 @@ data class NavTabItem(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.chatonline.io.data.FirebaseConfig.ensureInitialized(applicationContext)
         ThemeModeManager.init(this)
         setContent {
             LichNganSachTheme {

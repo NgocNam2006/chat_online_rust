@@ -54,7 +54,18 @@ class AppStorage(private val context: Context) {
         inMemorySession?.let { return it }
         if (!SecurityRepository.getLocalSavedLoginEnabled(context)) return null
         val json = prefs.getString("current_user_session", null) ?: return null
-        val parsed = runCatching { gson.fromJson(json, UserAccount::class.java) }.getOrNull()
+        val parsed = runCatching {
+            val u = gson.fromJson(json, UserAccount::class.java)
+            if (u == null || u.id.isNullOrBlank() || u.role == null || u.friendIds == null || u.blockedIds == null) {
+                null
+            } else {
+                u
+            }
+        }.getOrNull()
+        if (parsed == null) {
+            prefs.edit().remove("current_user_session").commit()
+            return null
+        }
         inMemorySession = parsed
         return parsed
     }
