@@ -210,7 +210,7 @@ html, body {
 .dropdown-menu {
   position: fixed;
   top: 52px;
-  left: max(10px, calc(50% - 310px));
+  left: 14px;
   z-index: 90;
   width: 265px;
   background: var(--surface-2);
