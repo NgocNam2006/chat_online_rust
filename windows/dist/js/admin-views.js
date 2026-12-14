@@ -572,10 +572,28 @@ export function buildOrdersOverlayHtml(state, helpers) {
 
   if (tab === 4) {
     const curTier = String(state.userMeta[me.id]?.membershipTier || me.membershipTier || "FREE").toUpperCase();
+    const curExpiresAt = Number(state.userMeta[me.id]?.membershipExpiresAt || me.membershipExpiresAt || 0);
     const rankMap = { FREE: 0, PLUS: 1, PRO: 2, ULTRA: 3, ULTIMATE: 4 };
     const curRank = rankMap[curTier] ?? 0;
     const months = state.vipMonths === 12 ? 12 : 1;
     const periodLabel = months === 12 ? "12 tháng" : "1 tháng";
+    const nowMs = Date.now();
+    let expiryText = "Vĩnh viễn (Gói FREE)";
+    let isExpired = false;
+    if (curTier !== "FREE") {
+      if (!curExpiresAt || curExpiresAt <= 0) {
+        expiryText = "Không giới hạn (Admin cấp)";
+      } else if (curExpiresAt <= nowMs) {
+        expiryText = "Đã hết hạn";
+        isExpired = true;
+      } else {
+        const totalMins = Math.floor((curExpiresAt - nowMs) / 60000);
+        const days = Math.floor(totalMins / (60 * 24));
+        const hours = Math.floor((totalMins % (60 * 24)) / 60);
+        const mins = totalMins % 60;
+        expiryText = days > 0 ? `Còn ${days} ngày ${hours} giờ` : (hours > 0 ? `Còn ${hours} giờ ${mins} phút` : `Còn ${Math.max(1, mins)} phút`);
+      }
+    }
     const plans = [
       { id: "FREE", p1: 0, p12: 0, rank: 0, desc: "Kích hoạt sẵn • Bảng hiệu xám cạnh tên" },
       { id: "PLUS", p1: 200000, p12: 1920000, rank: 1, desc: "Bảng hiệu xanh lá nổi bật + Kích hoạt Tick xanh" },
@@ -587,6 +605,10 @@ export function buildOrdersOverlayHtml(state, helpers) {
       <div class="card card-pad" style="margin-bottom:10px;">
         <div style="font-size:12px;color:var(--text-muted);">Gói thành viên hiện tại của bạn</div>
         <div style="font-size:16px;font-weight:800;margin-top:4px;">${esc(me.displayName)}<span class="vip-badge vip-${curTier}">${curTier}</span>${curRank >= 1 ? `<span class="material-symbols-rounded verified-icon">verified</span>` : ""}</div>
+        <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:${isExpired ? "rgba(239,68,68,0.12)" : "rgba(24,119,242,0.12)"};">
+          <div style="font-size:12.5px;font-weight:700;color:${isExpired ? "#ef4444" : "#38bdf8"};">⏳ HSD còn lại: ${esc(expiryText)}</div>
+          ${curTier !== "FREE" && curExpiresAt > 0 ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Ngày hết hạn: ${fmtFullTime(curExpiresAt)}</div>` : ""}
+        </div>
       </div>
       <div class="chips-row" style="margin-bottom:10px;">
         <button class="chip ${months === 1 ? "active" : ""}" data-vip-months="1">Gói 1 tháng</button>

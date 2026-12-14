@@ -12,7 +12,7 @@ fn get_firebase_config() -> Value {
     let web_app_id = option_env!("FIREBASE_WEB_APP_ID").unwrap_or("1:573246024457:web:ac67a5a62b40206956c1d8").trim();
     json!({
         "siteDomain": pkg,
-        "appVersion": "3.5-rust",
+        "appVersion": "3.5.1-rust",
         "firebase": {
             "apiKey": api_key,
             "authDomain": format!("{}.firebaseapp.com", proj),
@@ -192,6 +192,11 @@ fn plan_membership_purchase_rust(
     wallet::plan_membership_purchase(&user_id, &username, &current_tier, &target_tier, duration_months, current_balance, now_ms)
 }
 
+#[tauri::command]
+fn format_membership_expiry_rust(tier: String, expires_at_ms: i64, now_ms: i64) -> String {
+    wallet::format_membership_expiry_json(&tier, expires_at_ms, now_ms)
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -206,6 +211,7 @@ fn main() {
             plan_coin_transfer_rust,
             get_membership_plans_rust,
             plan_membership_purchase_rust,
+            format_membership_expiry_rust,
             doden_round_state_rust,
             doden_settle_bet_rust,
             tienlen_bot_move,

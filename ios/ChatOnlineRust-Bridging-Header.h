@@ -21,6 +21,7 @@ char* rust_send_otp_email(const char* to_email, const char* code, const char* pu
 char* rust_plan_coin_transfer(const char* sender_id, const char* sender_name, double sender_balance, const char* target_id, const char* target_name, double amount, const char* note, int64_t now_ms);
 char* rust_get_membership_plans(void);
 char* rust_plan_membership_purchase(const char* user_id, const char* username, const char* current_tier, const char* target_tier, int32_t duration_months, double current_balance, int64_t now_ms);
+char* rust_format_membership_expiry(const char* tier, int64_t expires_at_ms, int64_t now_ms);
 
 // Games: Đỏ Đen & Tiến Lên
 char* rust_doden_round_state(int64_t now_ms);

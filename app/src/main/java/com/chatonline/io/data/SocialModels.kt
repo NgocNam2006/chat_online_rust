@@ -100,6 +100,7 @@ data class UserSocialMeta(
     val userId: String = "",
     val isVerified: Boolean = false,
     val membershipTier: String = "FREE",
+    val membershipExpiresAt: Long = 0L,
     val pinnedPostId: String = "",
     val isProfileLocked: Boolean = false,
     val isProfessionalMode: Boolean = false,

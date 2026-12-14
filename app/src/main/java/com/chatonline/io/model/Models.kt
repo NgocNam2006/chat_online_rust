@@ -31,6 +31,7 @@ data class UserAccount(
     val isBanned: Boolean = false,
     val isChatBanned: Boolean = false,
     val membershipTier: String = "FREE",
+    val membershipExpiresAt: Long = 0L,
     val lastActive: Long = 0L,
     val createdAt: Long = System.currentTimeMillis()
 )

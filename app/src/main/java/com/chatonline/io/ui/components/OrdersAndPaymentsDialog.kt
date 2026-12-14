@@ -516,6 +516,10 @@ fun OrdersAndPaymentsDialog(
                         currentTier = verifiedMap[currentUser.id]?.membershipTier
                             ?.takeIf { it.isNotBlank() && it != "FREE" }
                             ?: currentUser.membershipTier,
+                        currentExpiresAt = (verifiedMap[currentUser.id]?.membershipExpiresAt ?: 0L)
+                            .takeIf { it > 0L }
+                            ?: currentUser.membershipExpiresAt,
+                        dateFmt = dateFmt,
                         isRestricted = isRestricted
                     )
 
@@ -2004,6 +2008,8 @@ private fun MembershipPlansTab(
     currentUser: UserAccount,
     wallet: UserWallet,
     currentTier: String,
+    currentExpiresAt: Long,
+    dateFmt: SimpleDateFormat,
     isRestricted: Boolean
 ) {
     val context = LocalContext.current
@@ -2019,6 +2025,22 @@ private fun MembershipPlansTab(
     var selectedMonths by remember { mutableIntStateOf(1) }
     var busyTier by remember { mutableStateOf<String?>(null) }
     var feedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
+    val expiryInfo = remember(normalizedCurrent, currentExpiresAt) {
+        val raw = com.chatonline.io.data.RustCoreBridge.formatMembershipExpiryJson(
+            tier = normalizedCurrent,
+            expiresAtMs = currentExpiresAt,
+            nowMs = System.currentTimeMillis()
+        )
+        runCatching {
+            val obj = org.json.JSONObject(raw ?: "{}")
+            val text = obj.optString("remainingText", "").ifBlank {
+                if (normalizedCurrent == "FREE") "Vĩnh viễn (Gói FREE)" else "Không giới hạn"
+            }
+            val expired = obj.optBoolean("isExpired", false)
+            text to expired
+        }.getOrDefault((if (normalizedCurrent == "FREE") "Vĩnh viễn (Gói FREE)" else "Không giới hạn") to false)
+    }
 
     val plans = remember {
         listOf(
@@ -2049,6 +2071,27 @@ private fun MembershipPlansTab(
                             size = 16.dp,
                             membershipTier = normalizedCurrent
                         )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (expiryInfo.second) DangerRed.copy(alpha = 0.12f) else FacebookBlue.copy(alpha = 0.10f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "⏳ HSD còn lại: ${expiryInfo.first}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (expiryInfo.second) DangerRed else FacebookBlue
+                            )
+                            if (normalizedCurrent != "FREE" && currentExpiresAt > 0L) {
+                                Text(
+                                    text = "Ngày hết hạn: ${dateFmt.format(Date(currentExpiresAt))}",
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                        }
                     }
                     Text(
                         text = "Số dư ví: ${WalletRepository.formatVnd(wallet.balanceVnd)}",

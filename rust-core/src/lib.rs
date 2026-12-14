@@ -8,7 +8,7 @@ pub mod tienlen;
 pub mod utils;
 pub mod wallet;
 
-pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.5-rust";
+pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.5.1-rust";
 
 // =========================================================================
 // Android JNI Exports (libchat_online_rust.so)
@@ -208,6 +208,18 @@ mod android_jni {
         let ctier = jstr(&mut env, &current_tier);
         let ttier = jstr(&mut env, &target_tier);
         out_str(&env, wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, duration_months, current_balance, now_ms))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_chatonline_io_data_RustCoreBridge_nativeFormatMembershipExpiry(
+        mut env: JNIEnv,
+        _class: JClass,
+        tier: JString,
+        expires_at_ms: jlong,
+        now_ms: jlong,
+    ) -> jstring {
+        let t = jstr(&mut env, &tier);
+        out_str(&env, wallet::format_membership_expiry_json(&t, expires_at_ms, now_ms))
     }
 
     // --- Games: Đỏ Đen & Tiến Lên ---
@@ -485,6 +497,18 @@ mod native_ffi {
         let (uid, uname, ctier, ttier) = (cstr(user_id), cstr(username), cstr(current_tier), cstr(target_tier));
         let out = catch_unwind(|| wallet::plan_membership_purchase(&uid, &uname, &ctier, &ttier, duration_months, current_balance, now_ms))
             .unwrap_or_else(|_| "{\"ok\":false,\"error\":\"Rust panic\"}".to_string());
+        ret_str(out)
+    }
+
+    #[no_mangle]
+    pub extern "C" fn rust_format_membership_expiry(
+        tier: *const c_char,
+        expires_at_ms: i64,
+        now_ms: i64,
+    ) -> *mut c_char {
+        let t = cstr(tier);
+        let out = catch_unwind(|| wallet::format_membership_expiry_json(&t, expires_at_ms, now_ms))
+            .unwrap_or_else(|_| "{\"status\":\"FREE\",\"remainingText\":\"Vĩnh viễn (Gói FREE)\"}".to_string());
         ret_str(out)
     }
 

@@ -282,3 +282,62 @@ pub fn plan_membership_purchase(
     .to_string()
 }
 
+/// Format remaining membership validity (HSD còn lại) in Rust Core
+pub fn format_membership_expiry_json(tier: &str, expires_at_ms: i64, now_ms: i64) -> String {
+    let norm = normalize_membership_tier(tier);
+    if norm == "FREE" {
+        return json!({
+            "tier": "FREE",
+            "status": "FREE",
+            "isExpired": false,
+            "remainingDays": -1,
+            "remainingText": "Vĩnh viễn (Gói FREE)"
+        })
+        .to_string();
+    }
+    if expires_at_ms <= 0 {
+        return json!({
+            "tier": norm,
+            "status": "PERMANENT",
+            "isExpired": false,
+            "remainingDays": -1,
+            "remainingText": "Không giới hạn (Admin cấp)"
+        })
+        .to_string();
+    }
+    let diff = expires_at_ms - now_ms;
+    if diff <= 0 {
+        return json!({
+            "tier": norm,
+            "status": "EXPIRED",
+            "isExpired": true,
+            "remainingDays": 0,
+            "remainingText": "Đã hết hạn"
+        })
+        .to_string();
+    }
+    let total_mins = diff / 60_000;
+    let days = total_mins / (60 * 24);
+    let hours = (total_mins % (60 * 24)) / 60;
+    let mins = total_mins % 60;
+    let remaining_text = if days > 0 {
+        format!("Còn {} ngày {} giờ", days, hours)
+    } else if hours > 0 {
+        format!("Còn {} giờ {} phút", hours, mins)
+    } else {
+        format!("Còn {} phút", mins.max(1))
+    };
+    json!({
+        "tier": norm,
+        "status": "ACTIVE",
+        "isExpired": false,
+        "remainingDays": days,
+        "remainingHours": hours,
+        "remainingMinutes": mins,
+        "expiresAtMs": expires_at_ms,
+        "remainingText": remaining_text
+    })
+    .to_string()
+}
+
+

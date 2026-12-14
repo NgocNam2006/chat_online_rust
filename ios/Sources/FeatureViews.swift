@@ -896,10 +896,44 @@ struct OrdersWalletScreenView: View {
 
             if tab == 0 {
                 let currentTier = (store.currentUser?.membershipTier ?? "FREE").uppercased()
+                let currentExpiresAt = store.currentUser?.membershipExpiresAt ?? 0
+                let expiryInfo = RustBridge.formatMembershipExpiry(tier: currentTier, expiresAtMs: currentExpiresAt)
                 let curRank = rankOf(currentTier)
                 let durText = selectedMonths == 12 ? "12 tháng" : "1 tháng"
                 ScrollView {
                     VStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Gói thành viên hiện tại của bạn")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            HStack(spacing: 5) {
+                                Text(store.currentUser?.displayName ?? "User").font(.headline.bold())
+                                MembershipBadgeView(tier: currentTier)
+                                if curRank >= 1 {
+                                    Image(systemName: "checkmark.seal.fill").foregroundColor(.blue).font(.caption)
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("⏳ HSD còn lại: \(expiryInfo.0)")
+                                    .font(.caption.bold())
+                                    .foregroundColor(expiryInfo.1 ? .red : .blue)
+                                if currentTier != "FREE" && currentExpiresAt > 0 {
+                                    let expDate = Date(timeIntervalSince1970: Double(currentExpiresAt) / 1000.0)
+                                    Text("Ngày hết hạn: \(expDate.formatted(date: .numeric, time: .shortened))")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background((expiryInfo.1 ? Color.red : Color.blue).opacity(0.10))
+                            .cornerRadius(8)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(UIColor.systemBackground))
+                        .cornerRadius(14)
+
                         Picker("Chu kỳ", selection: $selectedMonths) {
                             Text("Gói 1 tháng").tag(Int32(1))
                             Text("Gói 12 tháng (-20%)").tag(Int32(12))

@@ -8,7 +8,7 @@ enum RustBridge {
     }
 
     static func engineVersion() -> String {
-        takeString(rust_engine_version(), fallback: "v3.5-rust")
+        takeString(rust_engine_version(), fallback: "v3.5.1-rust")
     }
 
     static func getMembershipPlansJson() -> String {
@@ -128,5 +128,18 @@ enum RustBridge {
 
     static func tienLenCalcPayoutsJson(betAmount: Double, numPlayers: Int32) -> String {
         takeString(rust_tienlen_calc_payouts(betAmount, numPlayers))
+    }
+
+    static func formatMembershipExpiry(tier: String, expiresAtMs: Int64, nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) -> (String, Bool) {
+        let raw = tier.withCString { tPtr in
+            takeString(rust_format_membership_expiry(tPtr, expiresAtMs, nowMs))
+        }
+        if let data = raw.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            let text = (obj["remainingText"] as? String) ?? (tier.uppercased() == "FREE" ? "Vĩnh viễn (Gói FREE)" : "Không giới hạn")
+            let expired = (obj["isExpired"] as? Bool) ?? false
+            return (text, expired)
+        }
+        return (tier.uppercased() == "FREE" ? "Vĩnh viễn (Gói FREE)" : "Không giới hạn", false)
     }
 }
