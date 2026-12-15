@@ -1376,7 +1376,7 @@ object WalletRepository {
         }
 
         val cancelledTier = currentTier.trim().uppercase()
-        val cur = getOrCreateWallet(user.id)
+        val cur = getWalletOnce(user.id)
         db.collection("users").document(user.id).set(
             hashMapOf<String, Any>(
                 "membershipTier" to "FREE",
