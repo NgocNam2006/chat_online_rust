@@ -2025,6 +2025,7 @@ private fun MembershipPlansTab(
     var selectedMonths by remember { mutableIntStateOf(1) }
     var busyTier by remember { mutableStateOf<String?>(null) }
     var feedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var pendingCancelTier by remember { mutableStateOf<String?>(null) }
 
     val expiryInfo = remember(normalizedCurrent, currentExpiresAt) {
         val raw = com.chatonline.io.data.RustCoreBridge.formatMembershipExpiryJson(
@@ -2167,38 +2168,45 @@ private fun MembershipPlansTab(
                         )
                     }
                     Text(plan.description, fontSize = 12.sp, color = Color(0xFF64748B))
+                    val isOwnedPaid = isOwned && plan.priceMonth1 > 0L
                     Button(
-                        enabled = canBuy,
+                        enabled = if (isOwnedPaid) (!isRestricted && busyTier == null) else canBuy,
                         onClick = {
-                            busyTier = plan.id
-                            feedback = null
-                            scope.launch {
-                                WalletRepository.purchaseMembershipPlan(
-                                    buyer = currentUser,
-                                    currentTier = normalizedCurrent,
-                                    targetTier = plan.id,
-                                    durationMonths = selectedMonths
-                                ).onSuccess {
-                                    val msg = "Chúc mừng! Đã kích hoạt gói ${plan.id} ($durationText) + Tick xanh!"
-                                    feedback = true to msg
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                }.onFailure { err ->
-                                    val msg = err.message ?: "Mua gói thất bại"
-                                    feedback = false to msg
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            if (isOwnedPaid) {
+                                pendingCancelTier = plan.id
+                            } else {
+                                busyTier = plan.id
+                                feedback = null
+                                scope.launch {
+                                    WalletRepository.purchaseMembershipPlan(
+                                        buyer = currentUser,
+                                        currentTier = normalizedCurrent,
+                                        targetTier = plan.id,
+                                        durationMonths = selectedMonths
+                                    ).onSuccess {
+                                        val msg = "Chúc mừng! Đã kích hoạt gói ${plan.id} ($durationText) + Tick xanh!"
+                                        feedback = true to msg
+                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                    }.onFailure { err ->
+                                        val msg = err.message ?: "Mua gói thất bại"
+                                        feedback = false to msg
+                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                    }
+                                    busyTier = null
                                 }
-                                busyTier = null
                             }
                         },
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = FacebookBlue),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isOwnedPaid) DangerRed else FacebookBlue
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         val btnText = when {
                             busyTier == plan.id -> "Đang xử lý..."
+                            isOwnedPaid -> "Hủy gói ${plan.id}"
                             isLower -> "Đã vượt cấp"
-                            plan.priceMonth1 == 0L -> "Kích hoạt sẵn (0 Coin)"
-                            isOwned -> "Gia hạn ${plan.id} ($durationText)"
+                            plan.priceMonth1 == 0L -> if (isOwned) "Đang sử dụng (0 Coin)" else "Kích hoạt sẵn (0 Coin)"
                             else -> "Mua gói ${plan.id} ($priceLabel)"
                         }
                         Text(btnText, fontWeight = FontWeight.Bold)
@@ -2206,6 +2214,55 @@ private fun MembershipPlansTab(
                 }
             }
         }
+    }
+
+    pendingCancelTier?.let { tierToCancel ->
+        AlertDialog(
+            onDismissRequest = { if (busyTier == null) pendingCancelTier = null },
+            title = { Text("Xác nhận hủy gói $tierToCancel", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    "Bạn có chắc chắn muốn hủy gói $tierToCancel không?\nTài khoản sẽ trở về gói FREE (0 Coin), xóa thời hạn còn lại và gỡ huy hiệu Tick xanh cùng bảng hiệu $tierToCancel.",
+                    fontSize = 13.5.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = busyTier == null,
+                    colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
+                    onClick = {
+                        busyTier = tierToCancel
+                        feedback = null
+                        pendingCancelTier = null
+                        scope.launch {
+                            WalletRepository.cancelMembershipPlan(
+                                user = currentUser,
+                                currentTier = normalizedCurrent
+                            ).onSuccess {
+                                val msg = "Đã hủy gói $tierToCancel thành công. Tài khoản đã trở về gói FREE."
+                                feedback = true to msg
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }.onFailure { err ->
+                                val msg = err.message ?: "Hủy gói thất bại"
+                                feedback = false to msg
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
+                            busyTier = null
+                        }
+                    }
+                ) {
+                    Text("Xác nhận hủy gói", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = busyTier == null,
+                    onClick = { pendingCancelTier = null }
+                ) {
+                    Text("Không")
+                }
+            }
+        )
     }
 }
 

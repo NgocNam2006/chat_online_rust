@@ -618,13 +618,17 @@ export function buildOrdersOverlayHtml(state, helpers) {
         const price = months === 12 ? p.p12 : p.p1;
         const priceLabel = price === 0 ? "0 Coin (Miễn phí)" : `${Number(price).toLocaleString("vi-VN")} Coin / ${periodLabel}`;
         const isOwned = curTier === p.id;
+        const isOwnedPaid = isOwned && p.p1 > 0;
         const isLower = p.rank < curRank;
-        const disabled = isLower || p.p1 === 0;
-        const btnLabel = p.p1 === 0
-          ? "Kích hoạt sẵn"
-          : (isLower
-            ? "Đã vượt cấp"
-            : (isOwned ? `Gia hạn ${p.id} (${periodLabel})` : `Mua gói ${p.id} (${priceLabel})`));
+        const disabled = !isOwnedPaid && (isLower || p.p1 === 0);
+        const btnLabel = isOwnedPaid
+          ? `Hủy gói ${p.id}`
+          : (p.p1 === 0
+            ? (isOwned ? "Đang sử dụng (0 Coin)" : "Kích hoạt sẵn (0 Coin)")
+            : (isLower ? "Đã vượt cấp" : `Mua gói ${p.id} (${priceLabel})`));
+        const btnAttrs = isOwnedPaid
+          ? `class="btn btn-danger" style="width:100%;background:#ef4444;color:#fff;" data-cancel-vip="${p.id}"`
+          : `class="btn ${disabled ? "btn-soft" : "btn-primary"}" style="width:100%;" data-buy-vip="${p.id}" ${disabled ? "disabled" : ""}`;
         return `
           <div class="card card-pad" style="margin-bottom:10px;${isOwned ? "border:1.5px solid var(--primary);" : ""}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -632,7 +636,7 @@ export function buildOrdersOverlayHtml(state, helpers) {
               <strong style="color:${price === 0 ? "var(--text-muted)" : "var(--amber)"};">${priceLabel}</strong>
             </div>
             <div style="font-size:12px;color:var(--text-muted);margin:6px 0 10px;">${p.desc}</div>
-            <button class="btn ${disabled ? "btn-soft" : "btn-primary"}" style="width:100%;" data-buy-vip="${p.id}" ${disabled ? "disabled" : ""}>${btnLabel}</button>
+            <button ${btnAttrs}>${btnLabel}</button>
           </div>`;
       }).join("")}`;
   }

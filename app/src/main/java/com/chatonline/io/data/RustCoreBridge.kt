@@ -26,6 +26,7 @@ object RustCoreBridge {
     private external fun nativeGetMembershipPlans(): String
     private external fun nativePlanMembershipPurchase(userId: String, username: String, currentTier: String, targetTier: String, durationMonths: Int, currentBalance: Double, nowMs: Long): String
     private external fun nativeFormatMembershipExpiry(tier: String, expiresAtMs: Long, nowMs: Long): String
+    private external fun nativePlanMembershipCancel(userId: String, username: String, currentTier: String, nowMs: Long): String
     private external fun nativeDoDenRoundState(nowMs: Long): String
     private external fun nativeDoDenSettleBet(betSide: String, betAmount: Double, d1: Int, d2: Int, d3: Int, playerName: String): String
     private external fun nativeTienLenDealHands(numPlayers: Int, seedMs: Long): String
@@ -39,7 +40,7 @@ object RustCoreBridge {
     private external fun nativeFirestoreGetDoc(projectId: String, apiKey: String, docPath: String): String
 
     fun engineVersion(): String =
-        if (loaded) runCatching { nativeEngineVersion() }.getOrDefault("v3.5.1-rust") else "v3.5.1-rust"
+        if (loaded) runCatching { nativeEngineVersion() }.getOrDefault("v3.5.2-rust") else "v3.5.2-rust"
 
     fun verifyTotp(secret: String, code: String): Boolean? =
         if (loaded) runCatching { nativeVerifyTotp(secret, code) }.getOrNull() else null
@@ -129,5 +130,15 @@ object RustCoreBridge {
     ): String? =
         if (loaded) runCatching {
             nativeFormatMembershipExpiry(tier, expiresAtMs, nowMs)
+        }.getOrNull() else null
+
+    fun planMembershipCancelJson(
+        userId: String,
+        username: String,
+        currentTier: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): String? =
+        if (loaded) runCatching {
+            nativePlanMembershipCancel(userId, username, currentTier, nowMs)
         }.getOrNull() else null
 }

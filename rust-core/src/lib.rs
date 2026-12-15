@@ -8,7 +8,7 @@ pub mod tienlen;
 pub mod utils;
 pub mod wallet;
 
-pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.5.1-rust";
+pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.5.2-rust";
 
 // =========================================================================
 // Android JNI Exports (libchat_online_rust.so)
@@ -220,6 +220,21 @@ mod android_jni {
     ) -> jstring {
         let t = jstr(&mut env, &tier);
         out_str(&env, wallet::format_membership_expiry_json(&t, expires_at_ms, now_ms))
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_chatonline_io_data_RustCoreBridge_nativePlanMembershipCancel(
+        mut env: JNIEnv,
+        _class: JClass,
+        user_id: JString,
+        username: JString,
+        current_tier: JString,
+        now_ms: jlong,
+    ) -> jstring {
+        let uid = jstr(&mut env, &user_id);
+        let uname = jstr(&mut env, &username);
+        let ctier = jstr(&mut env, &current_tier);
+        out_str(&env, wallet::plan_membership_cancel(&uid, &uname, &ctier, now_ms))
     }
 
     // --- Games: Đỏ Đen & Tiến Lên ---
@@ -509,6 +524,19 @@ mod native_ffi {
         let t = cstr(tier);
         let out = catch_unwind(|| wallet::format_membership_expiry_json(&t, expires_at_ms, now_ms))
             .unwrap_or_else(|_| "{\"status\":\"FREE\",\"remainingText\":\"Vĩnh viễn (Gói FREE)\"}".to_string());
+        ret_str(out)
+    }
+
+    #[no_mangle]
+    pub extern "C" fn rust_plan_membership_cancel(
+        user_id: *const c_char,
+        username: *const c_char,
+        current_tier: *const c_char,
+        now_ms: i64,
+    ) -> *mut c_char {
+        let (uid, uname, ctier) = (cstr(user_id), cstr(username), cstr(current_tier));
+        let out = catch_unwind(|| wallet::plan_membership_cancel(&uid, &uname, &ctier, now_ms))
+            .unwrap_or_else(|_| "{\"ok\":false,\"error\":\"Rust panic\"}".to_string());
         ret_str(out)
     }
 

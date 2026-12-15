@@ -8,7 +8,7 @@ enum RustBridge {
     }
 
     static func engineVersion() -> String {
-        takeString(rust_engine_version(), fallback: "v3.5.1-rust")
+        takeString(rust_engine_version(), fallback: "v3.5.2-rust")
     }
 
     static func getMembershipPlansJson() -> String {
@@ -141,5 +141,15 @@ enum RustBridge {
             return (text, expired)
         }
         return (tier.uppercased() == "FREE" ? "Vĩnh viễn (Gói FREE)" : "Không giới hạn", false)
+    }
+
+    static func planMembershipCancelJson(userId: String, username: String, currentTier: String, nowMs: Int64) -> String {
+        userId.withCString { uidPtr in
+            username.withCString { unamePtr in
+                currentTier.withCString { ctPtr in
+                    takeString(rust_plan_membership_cancel(uidPtr, unamePtr, ctPtr, nowMs))
+                }
+            }
+        }
     }
 }

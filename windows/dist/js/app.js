@@ -1153,10 +1153,10 @@ function buildSettingsHtml() {
         <div style="font-weight:800;font-size:15px;">🔄 Cập nhật ứng dụng (GitHub)</div>
         ${state.updateInfo?.hasUpdate
           ? `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(239,68,68,0.18);color:#f87171;">Mới: ${esc(state.updateInfo.latestVersion)}</span>`
-          : `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(16,185,129,0.16);color:#34d399;">v3.5.1-rust</span>`}
+          : `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(16,185,129,0.16);color:#34d399;">v3.5.2-rust</span>`}
       </div>
       <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
-        Phiên bản hiện tại: <strong>v3.5.1-rust</strong> (Windows PC)
+        Phiên bản hiện tại: <strong>v3.5.2-rust</strong> (Windows PC)
         ${state.updateInfo ? `<br/>Bản mới nhất trên GitHub: <strong>${esc(state.updateInfo.latestVersion)}</strong>` : ""}
         ${state.updateError ? `<br/><span style="color:#f87171;">${esc(state.updateError)}</span>` : ""}
       </div>
@@ -2064,7 +2064,7 @@ function wireAllEvents() {
     openModal("Nơi bạn đăng nhập", `
       <div class="card-inner" style="margin-bottom:10px;">
         <strong>🌐 Trình duyệt Web hiện tại</strong>
-        <div style="font-size:12px;color:var(--emerald);">Đang hoạt động • Chat Online v3.5.1-rust</div>
+        <div style="font-size:12px;color:var(--emerald);">Đang hoạt động • Chat Online v3.5.2-rust</div>
       </div>
       ${sessions.map((s) => `
         <div class="card-inner" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -2713,6 +2713,36 @@ function wireAllEvents() {
       }
     };
   });
+  document.querySelectorAll("[data-cancel-vip]").forEach((el) => {
+    el.onclick = () => {
+      const curTier = String(el.dataset.cancelVip || state.userMeta[me.id]?.membershipTier || me.membershipTier || "FREE").toUpperCase();
+      openModal(`Xác nhận hủy gói ${curTier}`, `
+        <div style="font-size:13.5px;line-height:1.5;margin-bottom:14px;">
+          Bạn có chắc chắn muốn hủy gói <strong>${esc(curTier)}</strong> không?<br/>
+          Tài khoản sẽ trở về gói <strong>FREE (0 Coin)</strong>, xóa thời hạn còn lại và gỡ huy hiệu Tick xanh cùng bảng hiệu ${esc(curTier)}.
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button id="vip-cancel-no" class="btn btn-soft">Không</button>
+          <button id="vip-cancel-yes" class="btn btn-danger" style="background:#ef4444;color:#fff;">Xác nhận hủy gói</button>
+        </div>
+      `, () => {
+        document.getElementById("vip-cancel-no").onclick = closeModal;
+        document.getElementById("vip-cancel-yes").onclick = async () => {
+          const btn = document.getElementById("vip-cancel-yes");
+          if (btn) btn.disabled = true;
+          try {
+            await fb.cancelMembershipPlan(me, curTier);
+            closeModal();
+            toast(`Đã hủy gói ${curTier} thành công. Tài khoản đã trở về gói FREE.`);
+            render();
+          } catch (err) {
+            toast(err?.message || "Hủy gói thất bại!");
+            if (btn) btn.disabled = false;
+          }
+        };
+      });
+    };
+  });
   document.querySelectorAll("[data-woh-sub]").forEach((el) => { el.onclick = () => { state.ordersHistSub = Number(el.dataset.wohSub); render(); }; });
   document.querySelectorAll("[data-wot-type]").forEach((el) => { el.onclick = () => { state.woTickType = el.dataset.wotType; render(); }; });
   byId("wo-buy-tick-btn", async () => {
@@ -2934,7 +2964,7 @@ if (fb.initFirebase()) bootAfterFirebase();
 else render();
 
 
-const APP_CURRENT_VERSION = "3.5.1-rust";
+const APP_CURRENT_VERSION = "3.5.2-rust";
 const GH_LATEST_API = "https://api.github.com/repos/NgocNam2006/chat_online_rust/releases/latest";
 const GH_RELEASES_URL = "https://github.com/NgocNam2006/chat_online_rust/releases";
 

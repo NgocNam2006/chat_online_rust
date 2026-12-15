@@ -119,7 +119,7 @@ struct UpdateInfo {
 // MARK: - Native Firebase iOS SDK Store (100% compatible with Android Firestore schema)
 
 final class FirebaseStore: ObservableObject {
-    static let currentVersion = "v3.5.1-rust"
+    static let currentVersion = "v3.5.2-rust"
     static let githubRepo = "NgocNam2006/chat_online_rust"
     // Exact Android DonateScreen.kt bank details
     static let donateBankName = "Vietcombank"
@@ -1097,6 +1097,52 @@ final class FirebaseStore: ObservableObject {
             "membershipTier": clean,
             "isVerified": grantsVerified
         ], merge: true)
+    }
+
+    func cancelMembershipPlan(completion: @escaping (Bool, String) -> Void) {
+        guard let db = db, let user = currentUser else {
+            completion(false, "Vui lòng đăng nhập tài khoản chính.")
+            return
+        }
+        let nowMs = Self.nowMs
+        let raw = RustBridge.planMembershipCancelJson(
+            userId: user.id,
+            username: user.username.isEmpty ? user.displayName : user.username,
+            currentTier: user.membershipTier,
+            nowMs: nowMs
+        )
+        guard let data = raw.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            completion(false, "Không thể xử lý yêu cầu hủy gói.")
+            return
+        }
+        if (obj["ok"] as? Bool) != true {
+            completion(false, (obj["error"] as? String) ?? "Hủy gói thất bại.")
+            return
+        }
+        let cancelledTier = (obj["cancelledTier"] as? String) ?? user.membershipTier.uppercased()
+        db.collection("users").document(user.id).setData([
+            "membershipTier": "FREE",
+            "membershipDurationMonths": 0,
+            "membershipExpiresAt": Int64(0),
+            "isVerified": false,
+            "membershipUpdatedAt": nowMs
+        ], merge: true)
+        db.collection("user_social_meta").document(user.id).setData([
+            "userId": user.id,
+            "membershipTier": "FREE",
+            "membershipDurationMonths": 0,
+            "membershipExpiresAt": Int64(0),
+            "isVerified": false
+        ], merge: true)
+        adjustBalance(delta: 0, description: "Hủy gói \(cancelledTier) — chuyển về FREE", type: "membership_cancel")
+        var updated = user
+        updated.membershipTier = "FREE"
+        updated.membershipExpiresAt = 0
+        updated.isVerified = false
+        currentUser = updated
+        saveSession(updated)
+        completion(true, "Đã hủy gói \(cancelledTier) thành công. Tài khoản đã trở về gói FREE.")
     }
 
     // MARK: - Helpers

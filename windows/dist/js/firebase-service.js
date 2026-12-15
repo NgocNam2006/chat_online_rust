@@ -1089,6 +1089,46 @@ export async function adminSetUserMembershipTier(targetUserId, targetTier) {
   await setDoc(doc(firestore, "user_social_meta", targetUserId), { userId: targetUserId, membershipTier: clean, isVerified: grantsVerified }, { merge: true });
 }
 
+export async function cancelMembershipPlan(user, currentTier) {
+  if (!user || user.role === "GUEST") throw new Error("Vui lòng đăng nhập tài khoản chính!");
+  const firestore = getDb();
+  const now = Date.now();
+  const tauriInvoke = window.__TAURI__?.core?.invoke;
+  let cancelledTier = String(currentTier || "FREE").trim().toUpperCase();
+  if (tauriInvoke) {
+    const raw = await tauriInvoke("plan_membership_cancel_rust", {
+      userId: user.id,
+      username: user.username || user.displayName || "user",
+      currentTier: cancelledTier,
+      nowMs: now
+    });
+    const parsed = JSON.parse(raw);
+    if (!parsed.ok) throw new Error(parsed.error || "Hủy gói thất bại!");
+    cancelledTier = parsed.cancelledTier || cancelledTier;
+  } else if (cancelledTier === "FREE") {
+    throw new Error("Bạn đang dùng gói FREE, không có gói trả phí để hủy.");
+  }
+  const wRef = doc(firestore, "user_wallets", user.id);
+  const wSnap = await getDoc(wRef);
+  const w = parseWallet(user.id, wSnap.exists() ? wSnap.data() : {});
+  await setDoc(doc(firestore, "users", user.id), {
+    membershipTier: "FREE",
+    membershipDurationMonths: 0,
+    membershipExpiresAt: 0,
+    isVerified: false,
+    membershipUpdatedAt: now
+  }, { merge: true });
+  await setDoc(doc(firestore, "user_social_meta", user.id), {
+    userId: user.id,
+    membershipTier: "FREE",
+    membershipDurationMonths: 0,
+    membershipExpiresAt: 0,
+    isVerified: false
+  }, { merge: true });
+  await recordTx(user.id, "INFO", 0, Number(w.balanceVnd || 0), Number(w.debtVnd || 0), `Hủy gói ${cancelledTier}`, `Đã hủy gói ${cancelledTier} và chuyển về gói FREE`, user.displayName);
+  return { cancelledTier };
+}
+
 
 // ============================================================================
 // EMAIL OTP (ĐĂNG KÝ & QUÊN MẬT KHẨU)

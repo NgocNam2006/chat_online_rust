@@ -340,4 +340,41 @@ pub fn format_membership_expiry_json(tier: &str, expires_at_ms: i64, now_ms: i64
     .to_string()
 }
 
+/// Validate and plan cancelling an active VIP membership (reverts to FREE, clears expiry & blue checkmark)
+pub fn plan_membership_cancel(
+    user_id: &str,
+    username: &str,
+    current_tier: &str,
+    now_ms: i64,
+) -> String {
+    if user_id.trim().is_empty() {
+        return json!({ "ok": false, "error": "Vui lòng đăng nhập tài khoản chính." }).to_string();
+    }
+    let cur = normalize_membership_tier(current_tier);
+    if cur == "FREE" {
+        return json!({ "ok": false, "error": "Bạn đang dùng gói FREE, không có gói trả phí để hủy." }).to_string();
+    }
+    json!({
+        "ok": true,
+        "cancelledTier": cur,
+        "newTier": "FREE",
+        "grantsVerified": false,
+        "txDoc": {
+            "userId": user_id,
+            "type": "membership_cancel",
+            "amount": 0.0,
+            "description": format!("Hủy gói {} — {}", cur, username),
+            "createdAt": now_ms
+        },
+        "userPatch": {
+            "membershipTier": "FREE",
+            "membershipDurationMonths": 0,
+            "membershipExpiresAt": 0,
+            "isVerified": false
+        }
+    })
+    .to_string()
+}
+
+
 

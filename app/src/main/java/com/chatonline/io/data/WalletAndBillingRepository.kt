@@ -1354,4 +1354,62 @@ object WalletRepository {
             message = "Quản trị viên đã cập nhật gói thành viên của bạn thành $clean."
         )
     }
+
+    /**
+     * Hủy gói thành viên VIP đang dùng (trở về gói FREE, xóa hạn sử dụng & gỡ Tick xanh), tính toán qua Rust Core.
+     */
+    suspend fun cancelMembershipPlan(user: UserAccount, currentTier: String): Result<Unit> = runCatching {
+        val now = System.currentTimeMillis()
+        val raw = RustCoreBridge.planMembershipCancelJson(
+            userId = user.id,
+            username = user.username.ifBlank { user.displayName },
+            currentTier = currentTier,
+            nowMs = now
+        )
+        if (!raw.isNullOrBlank()) {
+            val obj = org.json.JSONObject(raw)
+            if (!obj.optBoolean("ok", false)) {
+                throw Exception(obj.optString("error", "Không thể hủy gói."))
+            }
+        } else if (currentTier.trim().uppercase().ifBlank { "FREE" } == "FREE") {
+            throw Exception("Bạn đang dùng gói FREE, không có gói trả phí để hủy.")
+        }
+
+        val cancelledTier = currentTier.trim().uppercase()
+        val cur = getOrCreateWallet(user.id)
+        db.collection("users").document(user.id).set(
+            hashMapOf<String, Any>(
+                "membershipTier" to "FREE",
+                "membershipDurationMonths" to 0,
+                "membershipExpiresAt" to 0L,
+                "isVerified" to false,
+                "membershipUpdatedAt" to now
+            ),
+            SetOptions.merge()
+        ).await()
+        db.collection("user_social_meta").document(user.id).set(
+            hashMapOf<String, Any>(
+                "userId" to user.id,
+                "membershipTier" to "FREE",
+                "membershipDurationMonths" to 0,
+                "membershipExpiresAt" to 0L,
+                "isVerified" to false
+            ),
+            SetOptions.merge()
+        ).await()
+        recordTransaction(
+            userId = user.id,
+            type = "INFO",
+            amountVnd = 0L,
+            balanceAfterVnd = cur.balanceVnd,
+            debtAfterVnd = cur.debtVnd,
+            title = "Hủy gói $cancelledTier",
+            note = "Đã hủy gói $cancelledTier và chuyển về gói FREE",
+            actorName = user.displayName
+        )
+        sendWalletNotification(
+            userId = user.id,
+            message = "Bạn đã hủy gói $cancelledTier thành công. Tài khoản đã trở về gói FREE."
+        )
+    }
 }

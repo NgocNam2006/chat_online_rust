@@ -844,6 +844,8 @@ struct OrdersWalletScreenView: View {
     @State private var transferFeedback = ""
     @State private var vipFeedback = ""
     @State private var selectedMonths: Int32 = 1
+    @State private var showCancelVipAlert = false
+    @State private var pendingCancelTier = ""
 
     private let vipPlans: [(id: String, p1: Int, p12: Int, rank: Int, desc: String)] = [
         ("FREE", 0, 0, 0, "Kích hoạt sẵn (0 Coin) • Bảng hiệu xám cạnh tên"),
@@ -969,20 +971,26 @@ struct OrdersWalletScreenView: View {
                                         .foregroundColor(activePrice == 0 ? .secondary : .orange)
                                 }
                                 Text(plan.desc).font(.caption).foregroundColor(.secondary)
+                                let isOwnedPaid = isOwned && plan.p1 > 0
                                 Button(action: {
-                                    store.purchaseMembershipPlan(targetTier: plan.id, durationMonths: selectedMonths) { _, msg in
-                                        vipFeedback = msg
+                                    if isOwnedPaid {
+                                        pendingCancelTier = plan.id
+                                        showCancelVipAlert = true
+                                    } else {
+                                        store.purchaseMembershipPlan(targetTier: plan.id, durationMonths: selectedMonths) { _, msg in
+                                            vipFeedback = msg
+                                        }
                                     }
                                 }) {
-                                    Text(isLower ? "Đã vượt cấp" : (activePrice == 0 ? "Kích hoạt sẵn (0 Coin)" : (isOwned ? "Gia hạn \(plan.id) (\(durText))" : "Mua gói \(plan.id) (\(priceLabel))")))
+                                    Text(isOwnedPaid ? "Hủy gói \(plan.id)" : (isLower ? "Đã vượt cấp" : (activePrice == 0 ? (isOwned ? "Đang sử dụng (0 Coin)" : "Kích hoạt sẵn (0 Coin)") : "Mua gói \(plan.id) (\(priceLabel))")))
                                         .font(.subheadline.bold())
                                         .frame(maxWidth: .infinity)
                                         .padding(10)
-                                        .background((isLower || activePrice == 0) ? Color.gray.opacity(0.25) : Color.blue)
-                                        .foregroundColor((isLower || activePrice == 0) ? .secondary : .white)
+                                        .background(isOwnedPaid ? Color.red : ((isLower || activePrice == 0) ? Color.gray.opacity(0.25) : Color.blue))
+                                        .foregroundColor((!isOwnedPaid && (isLower || activePrice == 0)) ? .secondary : .white)
                                         .cornerRadius(10)
                                 }
-                                .disabled(isLower || activePrice == 0)
+                                .disabled(!isOwnedPaid && (isLower || activePrice == 0))
                             }
                             .padding(14)
                             .background(Color(UIColor.systemBackground))
@@ -991,6 +999,16 @@ struct OrdersWalletScreenView: View {
                         }
                     }
                     .padding(12)
+                }
+                .alert("Xác nhận hủy gói \(pendingCancelTier)", isPresented: $showCancelVipAlert) {
+                    Button("Không", role: .cancel) {}
+                    Button("Xác nhận hủy gói", role: .destructive) {
+                        store.cancelMembershipPlan { _, msg in
+                            vipFeedback = msg
+                        }
+                    }
+                } message: {
+                    Text("Bạn có chắc chắn muốn hủy gói \(pendingCancelTier) không? Tài khoản sẽ trở về gói FREE (0 Coin), xóa thời hạn còn lại và gỡ huy hiệu Tick xanh cùng bảng hiệu \(pendingCancelTier).")
                 }
             } else if tab == 1 {
                 Form {
