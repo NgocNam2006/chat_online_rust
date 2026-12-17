@@ -1151,7 +1151,7 @@ final class FirebaseStore: ObservableObject {
         guard !pw.isEmpty else { return false }
         let stored = (currentUser?.passwordHash ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if stored.isEmpty { return true }
-        let computed = RustBridge.sha256Hex(pw)
+        let computed = Self.sha256(pw)
         return computed.lowercased() == stored.lowercased()
     }
 
