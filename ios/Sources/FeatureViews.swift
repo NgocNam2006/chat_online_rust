@@ -1,4 +1,5 @@
 import SwiftUI
+import LocalAuthentication
 
 // MARK: - VIP Membership Tier Badge (FREE / PLUS / PRO / ULTRA / ULTIMATE)
 
@@ -846,6 +847,17 @@ struct OrdersWalletScreenView: View {
     @State private var selectedMonths: Int32 = 1
     @State private var showCancelVipAlert = false
     @State private var pendingCancelTier = ""
+    @State private var showPaymentAuthSheet = false
+    @State private var authTitle = ""
+    @State private var authAmountLabel = ""
+    @State private var pendingAuthAction: (() -> Void)? = nil
+
+    private func requestPaymentAuth(title: String, amountLabel: String, action: @escaping () -> Void) {
+        authTitle = title
+        authAmountLabel = amountLabel
+        pendingAuthAction = action
+        showPaymentAuthSheet = true
+    }
 
     private let vipPlans: [(id: String, p1: Int, p12: Int, rank: Int, desc: String)] = [
         ("FREE", 0, 0, 0, "Kích hoạt sẵn (0 Coin) • Bảng hiệu xám cạnh tên"),
@@ -972,25 +984,60 @@ struct OrdersWalletScreenView: View {
                                 }
                                 Text(plan.desc).font(.caption).foregroundColor(.secondary)
                                 let isOwnedPaid = isOwned && plan.p1 > 0
-                                Button(action: {
-                                    if isOwnedPaid {
-                                        pendingCancelTier = plan.id
-                                        showCancelVipAlert = true
-                                    } else {
-                                        store.purchaseMembershipPlan(targetTier: plan.id, durationMonths: selectedMonths) { _, msg in
-                                            vipFeedback = msg
+                                if isOwnedPaid {
+                                    VStack(spacing: 8) {
+                                        Button(action: {
+                                            requestPaymentAuth(
+                                                title: "Gia hạn gói \(plan.id) (\(durText))",
+                                                amountLabel: "\(activePrice) Coin"
+                                            ) {
+                                                store.purchaseMembershipPlan(targetTier: plan.id, durationMonths: selectedMonths) { _, msg in
+                                                    vipFeedback = msg
+                                                }
+                                            }
+                                        }) {
+                                            Text("Gia hạn \(plan.id) (\(priceLabel))")
+                                                .font(.subheadline.bold())
+                                                .frame(maxWidth: .infinity)
+                                                .padding(10)
+                                                .background(Color.blue)
+                                                .foregroundColor(.white)
+                                                .cornerRadius(10)
+                                        }
+                                        Button(action: {
+                                            pendingCancelTier = plan.id
+                                            showCancelVipAlert = true
+                                        }) {
+                                            Text("Hủy gói \(plan.id)")
+                                                .font(.subheadline.bold())
+                                                .frame(maxWidth: .infinity)
+                                                .padding(10)
+                                                .background(Color.red)
+                                                .foregroundColor(.white)
+                                                .cornerRadius(10)
                                         }
                                     }
-                                }) {
-                                    Text(isOwnedPaid ? "Hủy gói \(plan.id)" : (isLower ? "Đã vượt cấp" : (activePrice == 0 ? (isOwned ? "Đang sử dụng (0 Coin)" : "Kích hoạt sẵn (0 Coin)") : "Mua gói \(plan.id) (\(priceLabel))")))
-                                        .font(.subheadline.bold())
-                                        .frame(maxWidth: .infinity)
-                                        .padding(10)
-                                        .background(isOwnedPaid ? Color.red : ((isLower || activePrice == 0) ? Color.gray.opacity(0.25) : Color.blue))
-                                        .foregroundColor((!isOwnedPaid && (isLower || activePrice == 0)) ? .secondary : .white)
-                                        .cornerRadius(10)
+                                } else {
+                                    Button(action: {
+                                        requestPaymentAuth(
+                                            title: "Mua gói \(plan.id) (\(durText))",
+                                            amountLabel: "\(activePrice) Coin"
+                                        ) {
+                                            store.purchaseMembershipPlan(targetTier: plan.id, durationMonths: selectedMonths) { _, msg in
+                                                vipFeedback = msg
+                                            }
+                                        }
+                                    }) {
+                                        Text(isLower ? "Đã vượt cấp" : (activePrice == 0 ? (isOwned ? "Đang sử dụng (0 Coin)" : "Kích hoạt sẵn (0 Coin)") : "Mua gói \(plan.id) (\(priceLabel))"))
+                                            .font(.subheadline.bold())
+                                            .frame(maxWidth: .infinity)
+                                            .padding(10)
+                                            .background((isLower || activePrice == 0) ? Color.gray.opacity(0.25) : Color.blue)
+                                            .foregroundColor((isLower || activePrice == 0) ? .secondary : .white)
+                                            .cornerRadius(10)
+                                    }
+                                    .disabled(isLower || activePrice == 0)
                                 }
-                                .disabled(!isOwnedPaid && (isLower || activePrice == 0))
                             }
                             .padding(14)
                             .background(Color(UIColor.systemBackground))
@@ -1020,10 +1067,19 @@ struct OrdersWalletScreenView: View {
                         TextField("Lời nhắn (tuỳ chọn)", text: $transferNote)
                         Button("Xác nhận chuyển Coin") {
                             let amt = Double(transferAmount) ?? 0
-                            store.transferCoin(toUsername: toUser, amount: amt, note: transferNote) { _, msg in
-                                transferFeedback = msg
-                                if msg.contains("Đã chuyển") {
-                                    toUser = ""; transferAmount = ""; transferNote = ""
+                            guard amt > 0, !toUser.trimmingCharacters(in: .whitespaces).isEmpty else {
+                                transferFeedback = "Vui lòng nhập đầy đủ người nhận và số Coin hợp lệ!"
+                                return
+                            }
+                            requestPaymentAuth(
+                                title: "Chuyển Coin cho @\(toUser)",
+                                amountLabel: "\(Int(amt)) Coin"
+                            ) {
+                                store.transferCoin(toUsername: toUser, amount: amt, note: transferNote) { _, msg in
+                                    transferFeedback = msg
+                                    if msg.contains("Đã chuyển") {
+                                        toUser = ""; transferAmount = ""; transferNote = ""
+                                    }
                                 }
                             }
                         }
@@ -1046,6 +1102,129 @@ struct OrdersWalletScreenView: View {
                     }
                 }
                 .listStyle(.plain)
+            }
+        }
+        .sheet(isPresented: $showPaymentAuthSheet) {
+            PaymentAuthSheet(
+                title: authTitle,
+                amountLabel: authAmountLabel,
+                onVerifyPassword: { pw in store.verifyCurrentUserPassword(pw) },
+                onAuthorized: {
+                    showPaymentAuthSheet = false
+                    pendingAuthAction?()
+                    pendingAuthAction = nil
+                },
+                onCancel: {
+                    showPaymentAuthSheet = false
+                    pendingAuthAction = nil
+                }
+            )
+        }
+    }
+}
+
+struct PaymentAuthSheet: View {
+    let title: String
+    let amountLabel: String
+    let onVerifyPassword: (String) -> Bool
+    let onAuthorized: () -> Void
+    let onCancel: () -> Void
+
+    @State private var password = ""
+    @State private var errorMsg = ""
+
+    private var biometricAvailable: (Bool, String) {
+        let ctx = LAContext()
+        var err: NSError?
+        if ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) {
+            let label = ctx.biometryType == .faceID ? "Xác thực bằng Face ID" : "Xác thực bằng Vân tay (Touch ID)"
+            return (true, label)
+        }
+        return (false, "")
+    }
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 16) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 40))
+                    .foregroundColor(.blue)
+                    .padding(.top, 12)
+                Text("Xác thực giao dịch")
+                    .font(.title3.bold())
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                Text("Số tiền trừ: \(amountLabel)")
+                    .font(.headline.bold())
+                    .foregroundColor(.orange)
+
+                SecureField("Nhập mật khẩu tài khoản", text: $password)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal)
+
+                if !errorMsg.isEmpty {
+                    Text(errorMsg)
+                        .font(.caption.bold())
+                        .foregroundColor(.red)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+
+                Button(action: {
+                    if password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        errorMsg = "Vui lòng nhập mật khẩu!"
+                    } else if onVerifyPassword(password) {
+                        onAuthorized()
+                    } else {
+                        errorMsg = "Mật khẩu không chính xác!"
+                    }
+                }) {
+                    Text("Xác nhận bằng mật khẩu")
+                        .font(.subheadline.bold())
+                        .frame(maxWidth: .infinity)
+                        .padding(12)
+                        .background(Color.blue)
+                        .foregroundColor(.white)
+                        .cornerRadius(10)
+                }
+                .padding(.horizontal)
+
+                let bio = biometricAvailable
+                if bio.0 {
+                    Button(action: {
+                        let ctx = LAContext()
+                        ctx.localizedFallbackTitle = "Dùng mật khẩu"
+                        ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "\(title) • \(amountLabel)") { ok, err in
+                            DispatchQueue.main.async {
+                                if ok {
+                                    onAuthorized()
+                                } else if let err = err {
+                                    errorMsg = err.localizedDescription
+                                }
+                            }
+                        }
+                    }) {
+                        HStack {
+                            Image(systemName: "touchid")
+                            Text(bio.1).font(.subheadline.bold())
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(12)
+                        .background(Color.green.opacity(0.15))
+                        .foregroundColor(.green)
+                        .cornerRadius(10)
+                    }
+                    .padding(.horizontal)
+                }
+
+                Spacer()
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Hủy", action: onCancel)
+                }
             }
         }
     }

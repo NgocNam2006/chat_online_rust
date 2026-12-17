@@ -95,7 +95,7 @@ data class NavTabItem(
     val outlinedIcon: ImageVector = icon
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.chatonline.io.data.FirebaseConfig.ensureInitialized(applicationContext)

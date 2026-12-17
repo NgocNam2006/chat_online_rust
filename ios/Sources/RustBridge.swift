@@ -8,7 +8,7 @@ enum RustBridge {
     }
 
     static func engineVersion() -> String {
-        takeString(rust_engine_version(), fallback: "v3.5.2-rust")
+        takeString(rust_engine_version(), fallback: "v3.5.3-rust")
     }
 
     static func getMembershipPlansJson() -> String {

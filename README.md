@@ -1,14 +1,14 @@
-# Chat Online Rust (`v3.5.2-rust`)
+# Chat Online Rust (`v3.5.3-rust`)
 
 Ứng dụng mạng xã hội & trò chơi đa nền tảng với **lõi nghiệp vụ tập trung hoàn toàn trong Rust Core (`rust-core/`)**, dùng chung cho **Android**, **iOS**, và **Windows**, đồng bộ thời gian thực trên **Firebase (`chat-online-rust-747`)**.
 
-## Kiến trúc đa nền tảng (`v3.5.2-rust`)
+## Kiến trúc đa nền tảng (`v3.5.3-rust`)
 
-| Nền tảng | Giao diện & Runtime | Tích hợp Rust Core (`v3.5.2-rust`) | Dữ liệu Firebase (`chat-online-rust-747`) | Định dạng đóng gói |
+| Nền tảng | Giao diện & Runtime | Tích hợp Rust Core (`v3.5.3-rust`) | Dữ liệu Firebase (`chat-online-rust-747`) | Định dạng đóng gói |
 | :--- | :--- | :--- | :--- | :--- |
-| **Android** (`app/`) | Jetpack Compose Material 3 (Kotlin) | `libchat_online_rust.so` (JNI) | Firebase Android SDK + Rust Core | `Chat-Online-Rust-v3.5.2-rust.apk` |
-| **iOS** (`ios/`) | **SwiftUI** (chuẩn Apple, iOS 15+, không WebView) | `libchat_online_rust.a` (Static C-ABI) | **Firebase iOS SDK (SPM)** + Rust Core | `Chat-Online-Rust-v3.5.2-rust.ipa` |
-| **Windows** (`windows/`) | **Tauri v2** (WebView2 nguyên bản) | `chat_online_rust` (Rust Crate trực tiếp) | Firebase Web SDK + Rust Core | `Chat-Online-Rust-v3.5.2-rust-Setup.exe` (NSIS) |
+| **Android** (`app/`) | Jetpack Compose Material 3 (Kotlin) | `libchat_online_rust.so` (JNI) | Firebase Android SDK + Rust Core | `Chat-Online-Rust-v3.5.3-rust.apk` |
+| **iOS** (`ios/`) | **SwiftUI** (chuẩn Apple, iOS 15+, không WebView) | `libchat_online_rust.a` (Static C-ABI) | **Firebase iOS SDK (SPM)** + Rust Core | `Chat-Online-Rust-v3.5.3-rust.ipa` |
+| **Windows** (`windows/`) | **Tauri v2** (WebView2 nguyên bản) | `chat_online_rust` (Rust Crate trực tiếp) | Firebase Web SDK + Rust Core | `Chat-Online-Rust-v3.5.3-rust-Setup.exe` (NSIS) |
 
 ## Các module nghiệp vụ hợp nhất trong Rust Core (`rust-core/src/`)
 1. **Auth, Băm mật khẩu & Phiên (`auth.rs`, `security.rs`, `smtp.rs`):** SHA-256 (`sha2`), validate form đăng nhập/đăng ký, tạo Guest, sinh OTP 6 số & kiểm tra hết hạn, sinh secret Base32 2FA & xác thực TOTP (RFC 6238), gửi email OTP SMTP TLS.
@@ -116,7 +116,7 @@ Toàn bộ thông tin nhạy cảm (App ID, Project ID, Package ID, API Key, SMT
 
 ## Gói thành viên VIP (trong mục Đơn hàng và thanh toán)
 
-Mỗi tài khoản hiển thị bảng hiệu gói ngay cạnh tên theo định dạng **`Tên | [BẢNG HIỆU] | ✓ Tick xanh`** trên cả **Bảng tin, Bình luận, Trang cá nhân, Chat (Chat Chung, Chat Riêng, Nhóm Chat, Voice)** và **Control Panel** trên cả 3 nền tảng Android, iOS và Windows (toàn bộ logic xác thực, tính giá 1 tháng / 12 tháng, tính **HSD còn lại** và **hủy gói** tập trung trong `rust-core/src/wallet.rs`). Người dùng có thể xem trực tiếp **HSD còn lại & ngày hết hạn**, sau khi mua gói sẽ hiển thị nút **Hủy gói** (có hộp thoại xác nhận) trong mục **Mua Gói (VIP)**, và Quản trị viên (`ADMIN`) có thể chỉnh sửa trực tiếp gói thành viên của bất kỳ tài khoản nào trong **Control Panel**.
+Mỗi tài khoản hiển thị bảng hiệu gói ngay cạnh tên theo định dạng **`Tên | [BẢNG HIỆU] | ✓ Tick xanh`** trên cả **Bảng tin, Bình luận, Trang cá nhân, Chat (Chat Chung, Chat Riêng, Nhóm Chat, Voice)** và **Control Panel** trên cả 3 nền tảng Android, iOS và Windows (toàn bộ logic xác thực, tính giá 1 tháng / 12 tháng, tính **HSD còn lại** và **hủy gói** tập trung trong `rust-core/src/wallet.rs`). Người dùng có thể xem trực tiếp **HSD còn lại & ngày hết hạn**, nút **Gia hạn** đặt phía trên nút **Hủy gói** (có hộp thoại xác nhận), mọi giao dịch trừ Coin đều yêu cầu **xác thực mật khẩu** (Android & iOS có thêm tùy chọn **vân tay / Face ID**), và Quản trị viên (`ADMIN`) có thể chỉnh sửa trực tiếp gói thành viên của bất kỳ tài khoản nào trong **Control Panel**. Cả 3 nền tảng Android, iOS và Windows sử dụng đồng bộ chung một biểu tượng ứng dụng.
 
 | Gói | Giá 1 tháng | Giá 12 tháng (-20%) | Bảng hiệu cạnh tên | Quyền lợi Tick xanh |
 | :--- | :--- | :--- | :--- | :--- |
@@ -128,10 +128,10 @@ Mỗi tài khoản hiển thị bảng hiệu gói ngay cạnh tên theo định
 
 ---
 
-## Tải xuống & Cài đặt (`v3.5.2-rust`)
+## Tải xuống & Cài đặt (`v3.5.3-rust`)
 
-Tải trực tiếp các bản phát hành mới nhất tại [GitHub Releases (`v3.5.2-rust`)](https://github.com/NgocNam2006/chat_online_rust/releases/tag/v3.5.2-rust):
+Tải trực tiếp các bản phát hành mới nhất tại [GitHub Releases (`v3.5.3-rust`)](https://github.com/NgocNam2006/chat_online_rust/releases/tag/v3.5.3-rust):
 
-- **Android:** Tải `Chat-Online-Rust-v3.5.2-rust.apk` và cài đặt trực tiếp.
-- **iOS:** Tải `Chat-Online-Rust-v3.5.2-rust.ipa` (unsigned) và cài qua AltStore / SideStore / Sideloadly / TrollStore.
-- **Windows:** Tải `Chat-Online-Rust-v3.5.2-rust-Setup.exe` và chạy trình cài đặt NSIS.
+- **Android:** Tải `Chat-Online-Rust-v3.5.3-rust.apk` và cài đặt trực tiếp.
+- **iOS:** Tải `Chat-Online-Rust-v3.5.3-rust.ipa` (unsigned) và cài qua AltStore / SideStore / Sideloadly / TrollStore.
+- **Windows:** Tải `Chat-Online-Rust-v3.5.3-rust-Setup.exe` và chạy trình cài đặt NSIS.

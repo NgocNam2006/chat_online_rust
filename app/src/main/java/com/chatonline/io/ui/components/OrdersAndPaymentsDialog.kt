@@ -327,6 +327,10 @@ fun OrdersAndPaymentsDialog(
     var activeTab by remember { mutableIntStateOf(0) }
     var showRepayDebtDialog by remember { mutableStateOf(false) }
     var showRedeemVoucherDialog by remember { mutableStateOf(false) }
+    var pendingAuthAction by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
+    val requestPaymentAuth: (String, String, () -> Unit) -> Unit = { title, amountLabel, onAuthorized ->
+        pendingAuthAction = Triple(title, amountLabel, onAuthorized)
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -498,7 +502,8 @@ fun OrdersAndPaymentsDialog(
                         allPages = allPages,
                         myPages = myPages,
                         allPagePosts = allPagePosts,
-                        verifiedMap = verifiedMap
+                        verifiedMap = verifiedMap,
+                        requestPaymentAuth = requestPaymentAuth
                     )
 
                     2 -> TransferMoneyTab(
@@ -507,7 +512,8 @@ fun OrdersAndPaymentsDialog(
                         isRestricted = isRestricted,
                         allUsers = allUsers,
                         verifiedMap = verifiedMap,
-                        onGoToHistory = { activeTab = 3 }
+                        onGoToHistory = { activeTab = 3 },
+                        requestPaymentAuth = requestPaymentAuth
                     )
 
                     4 -> MembershipPlansTab(
@@ -520,7 +526,8 @@ fun OrdersAndPaymentsDialog(
                             .takeIf { it > 0L }
                             ?: currentUser.membershipExpiresAt,
                         dateFmt = dateFmt,
-                        isRestricted = isRestricted
+                        isRestricted = isRestricted,
+                        requestPaymentAuth = requestPaymentAuth
                     )
 
                     else -> WalletHistoryAndOrdersTab(
@@ -531,6 +538,19 @@ fun OrdersAndPaymentsDialog(
                 }
             }
         }
+    }
+
+    pendingAuthAction?.let { (authTitle, authAmount, onAuthorized) ->
+        PaymentAuthDialog(
+            currentUser = currentUser,
+            title = authTitle,
+            amountLabel = authAmount,
+            onDismiss = { pendingAuthAction = null },
+            onAuthorized = {
+                pendingAuthAction = null
+                onAuthorized()
+            }
+        )
     }
 
     if (showRedeemVoucherDialog) {
@@ -609,22 +629,24 @@ fun OrdersAndPaymentsDialog(
                     enabled = !isPaying && (payInput.toLongOrNull() ?: 0L) > 0L,
                     onClick = {
                         val amt = payInput.toLongOrNull() ?: 0L
-                        isPaying = true
-                        scope.launch {
-                            WalletRepository.repayDebtFromBalance(currentUser.id, amt, currentUser.displayName)
-                                .onSuccess { updated ->
-                                    val msg = if (updated.debtVnd == 0L) {
-                                        "Đã thanh toán hết nợ! Mọi tính năng thanh toán đã được mở khóa."
-                                    } else {
-                                        "Đã trả ${WalletRepository.formatVnd(amt)}. Còn nợ: ${WalletRepository.formatVnd(updated.debtVnd)}"
+                        requestPaymentAuth("Thanh toán nợ ví", WalletRepository.formatVnd(amt)) {
+                            isPaying = true
+                            scope.launch {
+                                WalletRepository.repayDebtFromBalance(currentUser.id, amt, currentUser.displayName)
+                                    .onSuccess { updated ->
+                                        val msg = if (updated.debtVnd == 0L) {
+                                            "Đã thanh toán hết nợ! Mọi tính năng thanh toán đã được mở khóa."
+                                        } else {
+                                            "Đã trả ${WalletRepository.formatVnd(amt)}. Còn nợ: ${WalletRepository.formatVnd(updated.debtVnd)}"
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                        showRepayDebtDialog = false
                                     }
-                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                    showRepayDebtDialog = false
-                                }
-                                .onFailure { err ->
-                                    Toast.makeText(context, err.message ?: "Lỗi thanh toán nợ", Toast.LENGTH_LONG).show()
-                                }
-                            isPaying = false
+                                    .onFailure { err ->
+                                        Toast.makeText(context, err.message ?: "Lỗi thanh toán nợ", Toast.LENGTH_LONG).show()
+                                    }
+                                isPaying = false
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
@@ -925,7 +947,8 @@ private fun ServicesStoreTab(
     allPages: List<FanpageItem>,
     myPages: List<FanpageItem>,
     allPagePosts: List<FanpagePostItem>,
-    verifiedMap: Map<String, UserSocialMeta> = emptyMap()
+    verifiedMap: Map<String, UserSocialMeta> = emptyMap(),
+    requestPaymentAuth: (String, String, () -> Unit) -> Unit = { _, _, cb -> cb() }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1109,38 +1132,43 @@ private fun ServicesStoreTab(
                         Button(
                             enabled = !isRestricted && !isBuyingVerify && (!verifyForPage || selectedVerifyPageId.isNotBlank()),
                             onClick = {
-                                isBuyingVerify = true
-                                scope.launch {
-                                    val targetPage = selectedVerifyPage
-                                    val code = verifyVoucherPreview?.voucher?.code.orEmpty()
-                                    val res = if (verifyForPage && targetPage != null) {
-                                        WalletRepository.purchaseVerificationBadge(
-                                            requester = currentUser,
-                                            targetType = "PAGE",
-                                            targetId = targetPage.id,
-                                            targetName = targetPage.name,
-                                            targetAvatar = targetPage.avatarUrl,
-                                            category = targetPage.category,
-                                            voucherCode = code
-                                        )
-                                    } else {
-                                        WalletRepository.purchaseVerificationBadge(
-                                            requester = currentUser,
-                                            targetType = "USER",
-                                            targetId = currentUser.id,
-                                            targetName = currentUser.displayName,
-                                            targetAvatar = currentUser.avatarUrl,
-                                            category = "Tài khoản cá nhân",
-                                            voucherCode = code
-                                        )
+                                requestPaymentAuth(
+                                    if (verifyForPage) "Mua Tick xanh cho Trang" else "Mua Tick xanh cá nhân",
+                                    WalletRepository.formatVnd(verifyFinalPrice)
+                                ) {
+                                    isBuyingVerify = true
+                                    scope.launch {
+                                        val targetPage = selectedVerifyPage
+                                        val code = verifyVoucherPreview?.voucher?.code.orEmpty()
+                                        val res = if (verifyForPage && targetPage != null) {
+                                            WalletRepository.purchaseVerificationBadge(
+                                                requester = currentUser,
+                                                targetType = "PAGE",
+                                                targetId = targetPage.id,
+                                                targetName = targetPage.name,
+                                                targetAvatar = targetPage.avatarUrl,
+                                                category = targetPage.category,
+                                                voucherCode = code
+                                            )
+                                        } else {
+                                            WalletRepository.purchaseVerificationBadge(
+                                                requester = currentUser,
+                                                targetType = "USER",
+                                                targetId = currentUser.id,
+                                                targetName = currentUser.displayName,
+                                                targetAvatar = currentUser.avatarUrl,
+                                                category = "Tài khoản cá nhân",
+                                                voucherCode = code
+                                            )
+                                        }
+                                        res.onSuccess {
+                                            verifyVoucherPreview = null
+                                            Toast.makeText(context, "Thanh toán thành công! Đã cấp Tick xanh trực tiếp!", Toast.LENGTH_LONG).show()
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, err.message ?: "Không thể thanh toán", Toast.LENGTH_LONG).show()
+                                        }
+                                        isBuyingVerify = false
                                     }
-                                    res.onSuccess {
-                                        verifyVoucherPreview = null
-                                        Toast.makeText(context, "Thanh toán thành công! Đã cấp Tick xanh trực tiếp!", Toast.LENGTH_LONG).show()
-                                    }.onFailure { err ->
-                                        Toast.makeText(context, err.message ?: "Không thể thanh toán", Toast.LENGTH_LONG).show()
-                                    }
-                                    isBuyingVerify = false
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = FacebookBlue),
@@ -1369,24 +1397,29 @@ private fun ServicesStoreTab(
                                 Toast.makeText(context, "Vui lòng chọn đối tượng cần buff!", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
-                            isBuyingBuff = true
-                            scope.launch {
-                                WalletRepository.purchaseBuffService(
-                                    buyer = currentUser,
-                                    storage = storage,
-                                    isPageTarget = buffForPage,
-                                    serviceType = buffService,
-                                    targetId = tId,
-                                    targetName = tName,
-                                    quantity = qty,
-                                    voucherCode = buffVoucherPreview?.voucher?.code.orEmpty()
-                                ).onSuccess {
-                                    buffVoucherPreview = null
-                                    Toast.makeText(context, "Thanh toán & Buff +$qty thành công!", Toast.LENGTH_LONG).show()
-                                }.onFailure { err ->
-                                    Toast.makeText(context, err.message ?: "Lỗi thanh toán buff", Toast.LENGTH_LONG).show()
+                            requestPaymentAuth(
+                                "Thanh toán dịch vụ Buff ($buffService x$qty)",
+                                WalletRepository.formatVnd(buffFinalCost)
+                            ) {
+                                isBuyingBuff = true
+                                scope.launch {
+                                    WalletRepository.purchaseBuffService(
+                                        buyer = currentUser,
+                                        storage = storage,
+                                        isPageTarget = buffForPage,
+                                        serviceType = buffService,
+                                        targetId = tId,
+                                        targetName = tName,
+                                        quantity = qty,
+                                        voucherCode = buffVoucherPreview?.voucher?.code.orEmpty()
+                                    ).onSuccess {
+                                        buffVoucherPreview = null
+                                        Toast.makeText(context, "Thanh toán & Buff +$qty thành công!", Toast.LENGTH_LONG).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, err.message ?: "Lỗi thanh toán buff", Toast.LENGTH_LONG).show()
+                                    }
+                                    isBuyingBuff = false
                                 }
-                                isBuyingBuff = false
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
@@ -1591,7 +1624,8 @@ private fun TransferMoneyTab(
     isRestricted: Boolean,
     allUsers: List<UserAccount>,
     verifiedMap: Map<String, UserSocialMeta>,
-    onGoToHistory: () -> Unit
+    onGoToHistory: () -> Unit,
+    requestPaymentAuth: (String, String, () -> Unit) -> Unit = { _, _, cb -> cb() }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1957,27 +1991,31 @@ private fun TransferMoneyTab(
                 Button(
                     enabled = !isBusy,
                     onClick = {
-                        isBusy = true
-                        scope.launch {
-                            WalletRepository.transferMoney(
-                                sender = currentUser,
-                                recipient = selectedRecipient,
-                                amountVnd = parsedAmount,
-                                note = noteInput
-                            ).onSuccess {
-                                val okMsg = "Đã chuyển thành công ${WalletRepository.formatVnd(parsedAmount)} cho ${selectedRecipient.displayName}!"
-                                lastStatus = true to okMsg
-                                amountInput = ""
-                                noteInput = ""
-                                showConfirmDialog = false
-                                Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
-                            }.onFailure { err ->
-                                val errMsg = err.message ?: "Chuyển tiền thất bại"
-                                lastStatus = false to errMsg
-                                showConfirmDialog = false
-                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                        showConfirmDialog = false
+                        requestPaymentAuth(
+                            "Chuyển tiền cho ${selectedRecipient.displayName}",
+                            WalletRepository.formatVnd(parsedAmount)
+                        ) {
+                            isBusy = true
+                            scope.launch {
+                                WalletRepository.transferMoney(
+                                    sender = currentUser,
+                                    recipient = selectedRecipient,
+                                    amountVnd = parsedAmount,
+                                    note = noteInput
+                                ).onSuccess {
+                                    val okMsg = "Đã chuyển thành công ${WalletRepository.formatVnd(parsedAmount)} cho ${selectedRecipient.displayName}!"
+                                    lastStatus = true to okMsg
+                                    amountInput = ""
+                                    noteInput = ""
+                                    Toast.makeText(context, okMsg, Toast.LENGTH_LONG).show()
+                                }.onFailure { err ->
+                                    val errMsg = err.message ?: "Chuyển tiền thất bại"
+                                    lastStatus = false to errMsg
+                                    Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                                }
+                                isBusy = false
                             }
-                            isBusy = false
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
@@ -2010,7 +2048,8 @@ private fun MembershipPlansTab(
     currentTier: String,
     currentExpiresAt: Long,
     dateFmt: SimpleDateFormat,
-    isRestricted: Boolean
+    isRestricted: Boolean,
+    requestPaymentAuth: (String, String, () -> Unit) -> Unit = { _, _, cb -> cb() }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -2169,47 +2208,74 @@ private fun MembershipPlansTab(
                     }
                     Text(plan.description, fontSize = 12.sp, color = Color(0xFF64748B))
                     val isOwnedPaid = isOwned && plan.priceMonth1 > 0L
-                    Button(
-                        enabled = if (isOwnedPaid) (!isRestricted && busyTier == null) else canBuy,
-                        onClick = {
-                            if (isOwnedPaid) {
-                                pendingCancelTier = plan.id
-                            } else {
-                                busyTier = plan.id
-                                feedback = null
-                                scope.launch {
-                                    WalletRepository.purchaseMembershipPlan(
-                                        buyer = currentUser,
-                                        currentTier = normalizedCurrent,
-                                        targetTier = plan.id,
-                                        durationMonths = selectedMonths
-                                    ).onSuccess {
-                                        val msg = "Chúc mừng! Đã kích hoạt gói ${plan.id} ($durationText) + Tick xanh!"
-                                        feedback = true to msg
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                    }.onFailure { err ->
-                                        val msg = err.message ?: "Mua gói thất bại"
-                                        feedback = false to msg
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    val doBuyOrRenew: () -> Unit = {
+                        val actionTitle = if (isOwnedPaid) "Gia hạn gói ${plan.id} ($durationText)" else "Mua gói ${plan.id} ($durationText)"
+                        requestPaymentAuth(actionTitle, WalletRepository.formatVnd(activePrice)) {
+                            busyTier = plan.id
+                            feedback = null
+                            scope.launch {
+                                WalletRepository.purchaseMembershipPlan(
+                                    buyer = currentUser,
+                                    currentTier = normalizedCurrent,
+                                    targetTier = plan.id,
+                                    durationMonths = selectedMonths
+                                ).onSuccess {
+                                    val msg = if (isOwnedPaid) {
+                                        "Đã gia hạn gói ${plan.id} ($durationText) thành công!"
+                                    } else {
+                                        "Chúc mừng! Đã kích hoạt gói ${plan.id} ($durationText) + Tick xanh!"
                                     }
-                                    busyTier = null
+                                    feedback = true to msg
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }.onFailure { err ->
+                                    val msg = err.message ?: "Thanh toán gói thất bại"
+                                    feedback = false to msg
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                 }
+                                busyTier = null
                             }
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isOwnedPaid) DangerRed else FacebookBlue
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        val btnText = when {
-                            busyTier == plan.id -> "Đang xử lý..."
-                            isOwnedPaid -> "Hủy gói ${plan.id}"
-                            isLower -> "Đã vượt cấp"
-                            plan.priceMonth1 == 0L -> if (isOwned) "Đang sử dụng (0 Coin)" else "Kích hoạt sẵn (0 Coin)"
-                            else -> "Mua gói ${plan.id} ($priceLabel)"
                         }
-                        Text(btnText, fontWeight = FontWeight.Bold)
+                    }
+                    if (isOwnedPaid) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                enabled = !isRestricted && busyTier == null,
+                                onClick = doBuyOrRenew,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = FacebookBlue),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (busyTier == plan.id) "Đang xử lý..." else "Gia hạn ${plan.id} ($priceLabel)",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Button(
+                                enabled = !isRestricted && busyTier == null,
+                                onClick = { pendingCancelTier = plan.id },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Hủy gói ${plan.id}", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    } else {
+                        Button(
+                            enabled = canBuy,
+                            onClick = doBuyOrRenew,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = FacebookBlue),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            val btnText = when {
+                                busyTier == plan.id -> "Đang xử lý..."
+                                isLower -> "Đã vượt cấp"
+                                plan.priceMonth1 == 0L -> if (isOwned) "Đang sử dụng (0 Coin)" else "Kích hoạt sẵn (0 Coin)"
+                                else -> "Mua gói ${plan.id} ($priceLabel)"
+                            }
+                            Text(btnText, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -2265,5 +2331,132 @@ private fun MembershipPlansTab(
         )
     }
 }
+
+private fun android.content.Context.findFragmentActivity(): androidx.fragment.app.FragmentActivity? {
+    var ctx = this
+    while (ctx is android.content.ContextWrapper) {
+        if (ctx is androidx.fragment.app.FragmentActivity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
+}
+
+@Composable
+private fun PaymentAuthDialog(
+    currentUser: UserAccount,
+    title: String,
+    amountLabel: String,
+    onDismiss: () -> Unit,
+    onAuthorized: () -> Unit
+) {
+    val context = LocalContext.current
+    var password by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf("") }
+
+    val activity = remember(context) { context.findFragmentActivity() }
+    val canBiometric = remember(context, activity) {
+        if (activity == null) false
+        else {
+            val bm = androidx.biometric.BiometricManager.from(context)
+            bm.canAuthenticate(
+                androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+            ) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.Lock, contentDescription = null, tint = FacebookBlue, modifier = Modifier.size(30.dp)) },
+        title = { Text("Xác thực giao dịch", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text("Số tiền trừ: $amountLabel", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = AmberAccent)
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; errorMsg = "" },
+                    label = { Text("Nhập mật khẩu tài khoản") },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (errorMsg.isNotBlank()) {
+                    Text(errorMsg, color = DangerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (canBiometric && activity != null) {
+                    OutlinedButton(
+                        onClick = {
+                            val executor = androidx.core.content.ContextCompat.getMainExecutor(context)
+                            val prompt = androidx.biometric.BiometricPrompt(
+                                activity,
+                                executor,
+                                object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                                    override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                                        onAuthorized()
+                                    }
+
+                                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                        if (errorCode != androidx.biometric.BiometricPrompt.ERROR_USER_CANCELED &&
+                                            errorCode != androidx.biometric.BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                                        ) {
+                                            errorMsg = errString.toString()
+                                        }
+                                    }
+
+                                    override fun onAuthenticationFailed() {
+                                        errorMsg = "Vân tay không khớp, vui lòng thử lại hoặc nhập mật khẩu."
+                                    }
+                                }
+                            )
+                            val info = androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                                .setTitle("Xác thực vân tay")
+                                .setSubtitle("$title • $amountLabel")
+                                .setNegativeButtonText("Dùng mật khẩu")
+                                .build()
+                            prompt.authenticate(info)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Xác thực bằng vân tay", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val pw = password.trim()
+                    if (pw.isEmpty()) {
+                        errorMsg = "Vui lòng nhập mật khẩu!"
+                        return@Button
+                    }
+                    val computed = com.chatonline.io.data.RustCoreBridge.sha256Hex(pw) ?: run {
+                        val md = java.security.MessageDigest.getInstance("SHA-256")
+                        md.digest(pw.toByteArray()).joinToString("") { "%02x".format(it) }
+                    }
+                    if (currentUser.passwordHash.isBlank() || computed.equals(currentUser.passwordHash, ignoreCase = true)) {
+                        onAuthorized()
+                    } else {
+                        errorMsg = "Mật khẩu không chính xác!"
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = FacebookBlue)
+            ) {
+                Text("Xác nhận", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Hủy")
+            }
+        }
+    )
+}
+
 
 

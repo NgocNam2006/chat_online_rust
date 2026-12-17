@@ -21,6 +21,7 @@ struct AppUser: Identifiable, Codable, Equatable {
     var bio: String
     var membershipTier: String = "FREE"
     var membershipExpiresAt: Int64 = 0
+    var passwordHash: String = ""
 
     var isAdmin: Bool { role.uppercased() == "ADMIN" }
     var isCollaborator: Bool { role.uppercased() == "COLLABORATOR" }
@@ -119,7 +120,7 @@ struct UpdateInfo {
 // MARK: - Native Firebase iOS SDK Store (100% compatible with Android Firestore schema)
 
 final class FirebaseStore: ObservableObject {
-    static let currentVersion = "v3.5.2-rust"
+    static let currentVersion = "v3.5.3-rust"
     static let githubRepo = "NgocNam2006/chat_online_rust"
     // Exact Android DonateScreen.kt bank details
     static let donateBankName = "Vietcombank"
@@ -1145,6 +1146,15 @@ final class FirebaseStore: ObservableObject {
         completion(true, "Đã hủy gói \(cancelledTier) thành công. Tài khoản đã trở về gói FREE.")
     }
 
+    func verifyCurrentUserPassword(_ plain: String) -> Bool {
+        let pw = plain.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !pw.isEmpty else { return false }
+        let stored = (currentUser?.passwordHash ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if stored.isEmpty { return true }
+        let computed = RustBridge.sha256Hex(pw)
+        return computed.lowercased() == stored.lowercased()
+    }
+
     // MARK: - Helpers
 
     private static func parseUser(id: String, data: [String: Any]) -> AppUser {
@@ -1167,7 +1177,8 @@ final class FirebaseStore: ObservableObject {
             twoFactorSecret: data["twoFactorSecret"] as? String ?? "",
             bio: data["bio"] as? String ?? "",
             membershipTier: (data["membershipTier"] as? String ?? "FREE").uppercased(),
-            membershipExpiresAt: expVal
+            membershipExpiresAt: expVal,
+            passwordHash: data["passwordHash"] as? String ?? ""
         )
     }
 }

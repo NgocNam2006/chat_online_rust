@@ -12,7 +12,7 @@ fn get_firebase_config() -> Value {
     let web_app_id = option_env!("FIREBASE_WEB_APP_ID").unwrap_or("1:573246024457:web:ac67a5a62b40206956c1d8").trim();
     json!({
         "siteDomain": pkg,
-        "appVersion": "3.5.2-rust",
+        "appVersion": "3.5.3-rust",
         "firebase": {
             "apiKey": api_key,
             "authDomain": format!("{}.firebaseapp.com", proj),

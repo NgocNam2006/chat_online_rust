@@ -1153,10 +1153,10 @@ function buildSettingsHtml() {
         <div style="font-weight:800;font-size:15px;">🔄 Cập nhật ứng dụng (GitHub)</div>
         ${state.updateInfo?.hasUpdate
           ? `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(239,68,68,0.18);color:#f87171;">Mới: ${esc(state.updateInfo.latestVersion)}</span>`
-          : `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(16,185,129,0.16);color:#34d399;">v3.5.2-rust</span>`}
+          : `<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(16,185,129,0.16);color:#34d399;">v3.5.3-rust</span>`}
       </div>
       <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">
-        Phiên bản hiện tại: <strong>v3.5.2-rust</strong> (Windows PC)
+        Phiên bản hiện tại: <strong>v3.5.3-rust</strong> (Windows PC)
         ${state.updateInfo ? `<br/>Bản mới nhất trên GitHub: <strong>${esc(state.updateInfo.latestVersion)}</strong>` : ""}
         ${state.updateError ? `<br/><span style="color:#f87171;">${esc(state.updateError)}</span>` : ""}
       </div>
@@ -2064,7 +2064,7 @@ function wireAllEvents() {
     openModal("Nơi bạn đăng nhập", `
       <div class="card-inner" style="margin-bottom:10px;">
         <strong>🌐 Trình duyệt Web hiện tại</strong>
-        <div style="font-size:12px;color:var(--emerald);">Đang hoạt động • Chat Online v3.5.2-rust</div>
+        <div style="font-size:12px;color:var(--emerald);">Đang hoạt động • Chat Online v3.5.3-rust</div>
       </div>
       ${sessions.map((s) => `
         <div class="card-inner" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -2686,9 +2686,63 @@ function wireAllEvents() {
   byId("wo-hdr-voucher", showVoucherModal);
   byId("wo-open-voucher", showVoucherModal);
   byId("wo-scroll-topup", () => document.getElementById("wo-zalo-box")?.scrollIntoView({ behavior: "smooth" }));
-  byId("wo-repay-debt", async () => {
-    try { await fb.repayDebtFromBalance(me, state.wallet.debtMonthlyDueVnd || state.wallet.debtVnd); toast("Đã thanh toán nợ từ số dư ví!"); }
-    catch (err) { toast(err.message); }
+  const requestPaymentAuth = (title, amountLabel, onAuthorized) => {
+    openModal("Xác thực giao dịch", `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-weight:700;font-size:14px;">${esc(title)}</div>
+        <div style="font-weight:800;font-size:15px;color:var(--amber);">Số tiền trừ: ${esc(amountLabel)}</div>
+        <div class="form-group" style="margin-bottom:4px;">
+          <label class="form-label">Nhập mật khẩu tài khoản để xác nhận</label>
+          <input id="pay-auth-pw" type="password" class="input" placeholder="Nhập mật khẩu..." autocomplete="current-password" />
+        </div>
+        <div id="pay-auth-err" style="font-size:12px;font-weight:700;color:#ef4444;display:none;"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button id="pay-auth-cancel" class="btn btn-soft">Hủy</button>
+          <button id="pay-auth-ok" class="btn btn-primary">Xác nhận</button>
+        </div>
+      </div>
+    `, () => {
+      const pwInput = document.getElementById("pay-auth-pw");
+      const errEl = document.getElementById("pay-auth-err");
+      const okBtn = document.getElementById("pay-auth-ok");
+      document.getElementById("pay-auth-cancel").onclick = closeModal;
+      const submitAuth = async () => {
+        const pw = (pwInput?.value || "").trim();
+        if (!pw) {
+          if (errEl) { errEl.textContent = "Vui lòng nhập mật khẩu!"; errEl.style.display = "block"; }
+          return;
+        }
+        if (okBtn) okBtn.disabled = true;
+        try {
+          const tauriInvoke = window.__TAURI__?.core?.invoke;
+          const computed = tauriInvoke ? await tauriInvoke("sha256_rust", { input: pw }) : await fb.hashPassword(pw);
+          const stored = String(me.passwordHash || "").trim();
+          if (stored && computed.toLowerCase() !== stored.toLowerCase()) {
+            if (errEl) { errEl.textContent = "Mật khẩu không chính xác!"; errEl.style.display = "block"; }
+            if (okBtn) okBtn.disabled = false;
+            return;
+          }
+          closeModal();
+          await onAuthorized();
+        } catch (err) {
+          if (errEl) { errEl.textContent = err?.message || "Xác thực thất bại!"; errEl.style.display = "block"; }
+          if (okBtn) okBtn.disabled = false;
+        }
+      };
+      if (okBtn) okBtn.onclick = submitAuth;
+      if (pwInput) {
+        pwInput.focus();
+        pwInput.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); submitAuth(); } };
+      }
+    });
+  };
+
+  byId("wo-repay-debt", () => {
+    const dueAmt = state.wallet.debtMonthlyDueVnd || state.wallet.debtVnd;
+    requestPaymentAuth("Thanh toán nợ từ số dư ví", `${Number(dueAmt || 0).toLocaleString("vi-VN")} Coin`, async () => {
+      try { await fb.repayDebtFromBalance(me, dueAmt); toast("Đã thanh toán nợ từ số dư ví!"); }
+      catch (err) { toast(err.message); }
+    });
   });
   document.querySelectorAll("[data-wo-tab]").forEach((el) => { el.onclick = () => { state.ordersTab = Number(el.dataset.woTab); render(); }; });
   document.querySelectorAll("[data-vip-months]").forEach((el) => {
@@ -2698,19 +2752,25 @@ function wireAllEvents() {
     };
   });
   document.querySelectorAll("[data-buy-vip]").forEach((el) => {
-    el.onclick = async () => {
+    el.onclick = () => {
       const targetTier = el.dataset.buyVip;
+      const priceNum = Number(el.dataset.vipPrice || 0);
       const months = state.vipMonths === 12 ? 12 : 1;
       const curTier = String(state.userMeta[me.id]?.membershipTier || me.membershipTier || "FREE").toUpperCase();
-      el.disabled = true;
-      try {
-        await fb.purchaseMembershipPlan(me, curTier, targetTier, months);
-        toast(`Chúc mừng! Đã kích hoạt gói ${targetTier} (${months} tháng) + Tick xanh!`);
-        render();
-      } catch (err) {
-        toast(err?.message || "Mua gói thất bại!");
-        el.disabled = false;
-      }
+      const isRenew = curTier === targetTier;
+      requestPaymentAuth(
+        `${isRenew ? "Gia hạn" : "Mua"} gói ${targetTier} (${months} tháng)`,
+        `${priceNum.toLocaleString("vi-VN")} Coin`,
+        async () => {
+          try {
+            await fb.purchaseMembershipPlan(me, curTier, targetTier, months);
+            toast(isRenew ? `Đã gia hạn gói ${targetTier} (${months} tháng) thành công!` : `Chúc mừng! Đã kích hoạt gói ${targetTier} (${months} tháng) + Tick xanh!`);
+            render();
+          } catch (err) {
+            toast(err?.message || "Thanh toán gói thất bại!");
+          }
+        }
+      );
     };
   });
   document.querySelectorAll("[data-cancel-vip]").forEach((el) => {
@@ -2745,19 +2805,19 @@ function wireAllEvents() {
   });
   document.querySelectorAll("[data-woh-sub]").forEach((el) => { el.onclick = () => { state.ordersHistSub = Number(el.dataset.wohSub); render(); }; });
   document.querySelectorAll("[data-wot-type]").forEach((el) => { el.onclick = () => { state.woTickType = el.dataset.wotType; render(); }; });
-  byId("wo-buy-tick-btn", async () => {
-    try {
-      const code = document.getElementById("wo-tick-voucher")?.value || "";
-      if (state.woTickType === "PAGE") {
-        const pid = document.getElementById("wo-tick-page")?.value;
-        const p = state.fanpages.find((x) => x.id === pid);
-        if (!p) return toast("Vui lòng chọn Trang!");
-        await fb.purchaseTickXanhInstant(me, "PAGE", p.id, p.name, code);
-      } else {
-        await fb.purchaseTickXanhInstant(me, "USER", me.id, me.displayName, code);
-      }
-      toast("🎉 Đã kích hoạt Tick xanh thành công!");
-    } catch (err) { toast(err.message); }
+  byId("wo-buy-tick-btn", () => {
+    const code = document.getElementById("wo-tick-voucher")?.value || "";
+    const isPage = state.woTickType === "PAGE";
+    const pid = isPage ? document.getElementById("wo-tick-page")?.value : null;
+    const p = isPage ? state.fanpages.find((x) => x.id === pid) : null;
+    if (isPage && !p) return toast("Vui lòng chọn Trang!");
+    requestPaymentAuth(isPage ? `Mua Tick xanh cho Trang ${p.name}` : "Mua Tick xanh cá nhân", "Theo bảng giá dịch vụ", async () => {
+      try {
+        if (isPage) await fb.purchaseTickXanhInstant(me, "PAGE", p.id, p.name, code);
+        else await fb.purchaseTickXanhInstant(me, "USER", me.id, me.displayName, code);
+        toast("🎉 Đã kích hoạt Tick xanh thành công!");
+      } catch (err) { toast(err.message); }
+    });
   });
   document.querySelectorAll("[data-wob-scope]").forEach((el) => { el.onclick = () => { state.woBuffScope = el.dataset.wobScope; state.woBuffTargetId = ""; render(); }; });
   document.querySelectorAll("[data-wob-metric]").forEach((el) => { el.onclick = () => { state.woBuffMetric = el.dataset.wobMetric; state.woBuffTargetId = ""; render(); }; });
@@ -2766,14 +2826,16 @@ function wireAllEvents() {
   if (wbs) wbs.oninput = (e) => { state.woBuffSearch = e.target.value; render(); document.getElementById("wo-buff-search")?.focus(); };
   const wbq = document.getElementById("wo-buff-qty");
   if (wbq) wbq.onchange = (e) => { state.woBuffQty = Math.max(1, Number(e.target.value || 1)); render(); };
-  byId("wo-buy-buff-btn", async () => {
+  byId("wo-buy-buff-btn", () => {
     if (!state.woBuffTargetId) return toast("Vui lòng chọn mục tiêu cần buff!");
-    try {
-      const qty = Number(document.getElementById("wo-buff-qty")?.value || state.woBuffQty);
-      const code = document.getElementById("wo-buff-voucher")?.value || "";
-      await fb.purchaseBuffService(me, state.woBuffScope, state.woBuffMetric, state.woBuffTargetId, state.woBuffTargetLabel, qty, code);
-      toast("🚀 Đã mua & cộng Buff thành công!");
-    } catch (err) { toast(err.message); }
+    const qty = Number(document.getElementById("wo-buff-qty")?.value || state.woBuffQty);
+    const code = document.getElementById("wo-buff-voucher")?.value || "";
+    requestPaymentAuth(`Thanh toán Buff (${state.woBuffMetric} x${qty})`, "Theo bảng giá Buff", async () => {
+      try {
+        await fb.purchaseBuffService(me, state.woBuffScope, state.woBuffMetric, state.woBuffTargetId, state.woBuffTargetLabel, qty, code);
+        toast("🚀 Đã mua & cộng Buff thành công!");
+      } catch (err) { toast(err.message); }
+    });
   });
   const wts = document.getElementById("wo-tr-search");
   if (wts) wts.oninput = (e) => { state.woTransferSearch = e.target.value; render(); document.getElementById("wo-tr-search")?.focus(); };
@@ -2796,38 +2858,16 @@ function wireAllEvents() {
     if (!recipient) return toast("Vui lòng chọn người nhận!");
     if (amount < 1000) return toast("Số tiền chuyển tối thiểu là 1.000 Coin!");
     if (Number(state.wallet.balanceVnd || 0) < amount) return toast("Số dư ví không đủ!");
-    openModal("Xác nhận chuyển tiền", `
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
-        <div style="font-size:13px;color:var(--text-muted);">Bạn sắp chuyển tiền cho:</div>
-        <div style="font-weight:800;font-size:15px;">${esc(recipient.displayName)} (@${esc(recipient.username)})</div>
-        <div style="font-weight:800;font-size:18px;color:var(--emerald);">Số tiền: ${amount.toLocaleString("vi-VN")} Coin</div>
-        ${note ? `<div style="font-size:13px;color:var(--text-muted);">Lời nhắn: "${esc(note)}"</div>` : ""}
-        <div style="font-size:12px;color:var(--text-muted);">Số dư sau giao dịch: ${Math.max(0, Number(state.wallet.balanceVnd || 0) - amount).toLocaleString("vi-VN")} Coin</div>
-      </div>
-      <div style="display:flex;gap:8px;">
-        <button id="wo-tr-cancel" class="btn btn-soft" style="flex:1;">Hủy</button>
-        <button id="wo-tr-confirm" class="btn btn-primary" style="flex:1;background:#059669;">Xác nhận chuyển</button>
-      </div>
-    `, () => {
-      document.getElementById("wo-tr-cancel").onclick = closeModal;
-      document.getElementById("wo-tr-confirm").onclick = async () => {
-        const btn = document.getElementById("wo-tr-confirm");
-        btn.disabled = true;
-        btn.textContent = "Đang chuyển...";
-        try {
-          await fb.transferMoney(me, recipient, amount, note);
-          state.woTransferAmount = "";
-          state.woTransferNote = "";
-          closeModal();
-          toast(`💸 Đã chuyển thành công ${amount.toLocaleString("vi-VN")} Coin cho ${recipient.displayName}!`);
-          state.ordersTab = 3;
-          state.ordersHistSub = 0;
-          render();
-        } catch (err) {
-          closeModal();
-          toast(err.message);
-        }
-      };
+    requestPaymentAuth(`Chuyển tiền cho ${recipient.displayName} (@${recipient.username})`, `${amount.toLocaleString("vi-VN")} Coin`, async () => {
+      try {
+        await fb.transferMoney(me, recipient, amount, note);
+        state.woTransferAmount = "";
+        state.woTransferNote = "";
+        toast(`Đã chuyển thành công ${amount.toLocaleString("vi-VN")} Coin cho ${recipient.displayName}!`);
+        render();
+      } catch (err) {
+        toast(err?.message || "Chuyển tiền thất bại!");
+      }
     });
   });
 
@@ -2964,7 +3004,7 @@ if (fb.initFirebase()) bootAfterFirebase();
 else render();
 
 
-const APP_CURRENT_VERSION = "3.5.2-rust";
+const APP_CURRENT_VERSION = "3.5.3-rust";
 const GH_LATEST_API = "https://api.github.com/repos/NgocNam2006/chat_online_rust/releases/latest";
 const GH_RELEASES_URL = "https://github.com/NgocNam2006/chat_online_rust/releases";
 

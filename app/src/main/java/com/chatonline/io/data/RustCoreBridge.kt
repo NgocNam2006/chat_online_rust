@@ -40,7 +40,7 @@ object RustCoreBridge {
     private external fun nativeFirestoreGetDoc(projectId: String, apiKey: String, docPath: String): String
 
     fun engineVersion(): String =
-        if (loaded) runCatching { nativeEngineVersion() }.getOrDefault("v3.5.2-rust") else "v3.5.2-rust"
+        if (loaded) runCatching { nativeEngineVersion() }.getOrDefault("v3.5.3-rust") else "v3.5.3-rust"
 
     fun verifyTotp(secret: String, code: String): Boolean? =
         if (loaded) runCatching { nativeVerifyTotp(secret, code) }.getOrNull() else null

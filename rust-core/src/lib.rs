@@ -8,7 +8,7 @@ pub mod tienlen;
 pub mod utils;
 pub mod wallet;
 
-pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.5.2-rust";
+pub const ENGINE_VERSION: &str = "Chat Online Rust Core v3.5.3-rust";
 
 // =========================================================================
 // Android JNI Exports (libchat_online_rust.so)
